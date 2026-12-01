@@ -1,0 +1,1464 @@
+<!doctype html>
+<!--
+StrabSim Viewer v1.0.0
+
+MIT License
+
+Copyright (c) 2026 StrabSim authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>StrabSim Viewer</title>
+<meta name="description" content="StrabSim viewer: virtual strabismus cases and in-browser evaluation of surgical plans with the L1 extraocular-muscle simulator. Research use only.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%231f6fd1'/%3E%3Cpath d='M3.5 12s3.2-5.5 8.5-5.5 8.5 5.5 8.5 5.5-3.2 5.5-8.5 5.5S3.5 12 3.5 12z' fill='none' stroke='%23fff' stroke-width='1.7'/%3E%3Ccircle cx='12' cy='12' r='2.7' fill='%23fff'/%3E%3C/svg%3E">
+<style>
+/* 单文件离线查看器：不加载任何外部资源。中英双语（右上角切换），浅色 / 深色主题。
+   版式：顶部标签页（说明、病例、肌肉几何、剂量-效应）；病例页左侧选择与信息，右侧方案评估、九方位与 Hess 图。 */
+:root {
+  --bg: #f3f5f8; --surface: #ffffff; --surface-2: #f7f9fb; --fg: #16202b; --muted: #5c6672; --line: #e0e4ea; --grid: #eaedf1;
+  --accent: #1f6fd1; --accent-ink: #ffffff; --accent-soft: #e7f0fb; --ink: #191919;
+  --ok-bg: #e2f4e7; --ok-fg: #0b6b2f; --no-bg: #fbe8e6; --no-fg: #9b1c1c;
+  --warn-bg: #fff5e1; --warn-fg: #7f4d00; --warn-line: #f3d18f;
+  --good: #0b7a3a; --bad: #b42318;
+  --shadow: 0 1px 2px rgba(16, 24, 40, .04), 0 1px 3px rgba(16, 24, 40, .06);
+  --radius: 10px;
+  --sans: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", "Source Han Sans SC", sans-serif;
+  --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12151a; --surface: #1a1f26; --surface-2: #161a20; --fg: #e5e9ee; --muted: #9aa4af; --line: #2d343d; --grid: #262c34;
+  --accent: #6aa8f0; --accent-ink: #0d1b2c; --accent-soft: #1c2b3d;
+  --ok-bg: #12321f; --ok-fg: #86dba3; --no-bg: #3a1c1c; --no-fg: #f4a3a3;
+  --warn-bg: #2f2510; --warn-fg: #f1c675; --warn-line: #5c4615;
+  --good: #6fd39a; --bad: #f59a8f; --shadow: none; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #12151a; --surface: #1a1f26; --surface-2: #161a20; --fg: #e5e9ee; --muted: #9aa4af; --line: #2d343d; --grid: #262c34;
+  --accent: #6aa8f0; --accent-ink: #0d1b2c; --accent-soft: #1c2b3d;
+  --ok-bg: #12321f; --ok-fg: #86dba3; --no-bg: #3a1c1c; --no-fg: #f4a3a3;
+  --warn-bg: #2f2510; --warn-fg: #f1c675; --warn-line: #5c4615;
+  --good: #6fd39a; --bad: #f59a8f; --shadow: none; color-scheme: dark }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+:root[lang="en"] [data-lang="zh"], :root:not([lang="en"]) [data-lang="en"] { display: none !important; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--fg); font: 14px/1.6 var(--sans);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 0 48px; }
+.wrap { max-width: 1280px; margin: 0 auto; display: grid; gap: 18px; }
+h1 { font-size: 1.3rem; margin: 0; letter-spacing: -.01em; }
+h2 { font-size: 1.02rem; margin: 0; letter-spacing: -.005em; }
+h3 { font-size: .9rem; margin: 0; font-weight: 600; }
+p { margin: 0; }
+code { font-family: var(--mono); font-size: .86em; background: var(--surface-2); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+.muted { color: var(--muted); }
+.tag { font-family: var(--mono); font-size: .74rem; color: var(--muted); }
+button { font: inherit; color: inherit; }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ---------- 顶栏 ---------- */
+header.top { padding-top: 20px; display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; justify-content: space-between; }
+.brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.brand .mark { width: 38px; height: 38px; flex: none; border-radius: 10px; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; }
+.brand .sub { font-size: .8rem; color: var(--muted); }
+.tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.stamp { font-family: var(--mono); font-size: .72rem; color: var(--muted); }
+.iconbtn { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 4px 10px; cursor: pointer; font-size: .8rem; display: inline-flex; align-items: center; gap: 6px; }
+.iconbtn:hover { border-color: var(--accent); }
+
+/* ---------- 标签页 ---------- */
+nav.tabs { display: flex; gap: 2px; flex-wrap: wrap; border-bottom: 1px solid var(--line); }
+nav.tabs button { border: 0; background: none; padding: 8px 14px 9px; cursor: pointer; color: var(--muted); font-weight: 500; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+nav.tabs button:hover { color: var(--fg); }
+nav.tabs button[aria-pressed="true"] { color: var(--accent); border-bottom-color: var(--accent); }
+
+/* ---------- 分段按钮、按钮、输入 ---------- */
+.seg { display: inline-flex; flex-wrap: wrap; gap: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); padding: 2px; }
+.seg button { border: 0; background: none; border-radius: 6px; padding: 3px 10px; font-size: .82rem; cursor: pointer; color: var(--muted); }
+.seg button:hover { color: var(--fg); }
+.seg button[aria-pressed="true"] { background: var(--surface); color: var(--accent); font-weight: 600; box-shadow: 0 0 0 1px var(--line); }
+.seg button:disabled { opacity: .45; cursor: not-allowed; }
+.btn { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 5px 14px; cursor: pointer; font-size: .86rem; font-weight: 500; }
+.btn:hover { border-color: var(--accent); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn.primary.attn { box-shadow: 0 0 0 3px var(--accent-soft); }
+.btn:disabled { opacity: .55; cursor: progress; }
+select, input[type=number] { font: inherit; font-size: .86rem; background: var(--surface); color: var(--fg); border: 1px solid var(--line); border-radius: 7px; padding: 3px 6px; }
+input[type=range] { width: 100%; accent-color: var(--accent); }
+
+/* ---------- 卡片 ---------- */
+.panel { display: grid; gap: 18px; }
+.box, .figure { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px 18px; display: grid; gap: 12px; min-width: 0; align-content: start; }
+.head { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; }
+.head .row { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; }
+.eyebrow { font-size: .72rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.note { font-size: .79rem; color: var(--muted); max-width: 95ch; }
+table { border-collapse: collapse; font-size: .82rem; font-variant-numeric: tabular-nums; width: 100%; }
+th, td { padding: 4px 6px; border-bottom: 1px solid var(--grid); text-align: right; }
+th:first-child, td:first-child { text-align: left; }
+th { color: var(--muted); font-weight: 500; }
+tbody tr:last-child td { border-bottom: 0; }
+
+/* ---------- 病例页 ---------- */
+.cols { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 20px; align-items: start; }
+@media (max-width: 920px) { .cols { grid-template-columns: minmax(0, 1fr); } }
+.side, .main { display: grid; gap: 16px; min-width: 0; }
+.picker { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px 12px; align-items: center; }
+.picker .lab { color: var(--muted); font-size: .82rem; white-space: nowrap; }
+.picker .seg { flex-wrap: nowrap; justify-self: start; }
+.picker .tag { white-space: nowrap; }
+.case-title { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.case-title h3 { font-size: 1rem; font-family: var(--mono); }
+.chip { display: inline-block; font-size: .72rem; padding: 1px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 600; white-space: nowrap; }
+dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: .84rem; }
+dt { color: var(--muted); }
+dd { margin: 0; min-width: 0; }
+dd .vis { font-size: .74rem; color: var(--muted); }
+
+/* 方案表：左右眼各一张表，窄屏上下排列 */
+.planwrap { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 700px) { .planwrap { grid-template-columns: minmax(0, 1fr); } }
+.eyeplan { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.eyeplan .cap { background: var(--surface-2); padding: 6px 10px; font-size: .82rem; font-weight: 600; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; }
+.eyeplan table th, .eyeplan table td { text-align: left; padding: 5px 10px; }
+.eyeplan td.mus b { font-family: var(--mono); font-size: .84rem; }
+.eyeplan td.mus span { display: block; font-size: .7rem; color: var(--muted); line-height: 1.2; }
+.eyeplan tr.on td { background: var(--accent-soft); }
+.eyeplan select { width: 100%; min-width: 7em; }
+.eyeplan .dose { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.eyeplan input[type=number] { width: 5.4em; }
+.eyeplan input:disabled { opacity: .35; }
+.eyeplan .rng { font-size: .7rem; color: var(--muted); font-family: var(--mono); white-space: nowrap; }
+
+.results { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+.results.stale .stat { opacity: .5; }
+.stat { border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; display: grid; gap: 2px; min-width: 0; background: var(--surface-2); }
+.stat .k { font-size: .74rem; color: var(--muted); }
+.stat .v { font-size: 1.25rem; font-variant-numeric: tabular-nums; font-weight: 650; letter-spacing: -.01em; }
+.stat .s { font-size: .74rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.delta.good { color: var(--good); font-weight: 600; }
+.delta.bad { color: var(--bad); font-weight: 600; }
+.pill { display: inline-block; border-radius: 999px; padding: 1px 10px; font-size: .8rem; font-weight: 650; }
+.pill.ok { background: var(--ok-bg); color: var(--ok-fg); }
+.pill.no { background: var(--no-bg); color: var(--no-fg); }
+.banner { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; font-size: .82rem;
+  background: var(--warn-bg); color: var(--warn-fg); border: 1px solid var(--warn-line); border-radius: 8px; padding: 8px 12px; }
+.warn { grid-column: 1 / -1; font-size: .82rem; color: var(--warn-fg); background: var(--warn-bg); border: 1px solid var(--warn-line); border-radius: 8px; padding: 6px 12px; }
+.hint { grid-column: 1 / -1; font-size: .82rem; color: var(--muted); }
+
+.ninegrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.ninegrid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 760px; }
+@media (max-width: 640px) { .ninegrid, .ninegrid.two { grid-template-columns: minmax(0, 1fr); } }
+.ng { display: grid; gap: 6px; min-width: 0; }
+.ng h3 { font-size: .84rem; color: var(--muted); font-weight: 600; }
+.ng svg, .hessgrid svg, .geo svg, .dose svg { width: 100%; height: auto; display: block; }
+.hessgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+@media (max-width: 640px) { .hessgrid { grid-template-columns: minmax(0, 1fr); } }
+.legend { display: flex; flex-wrap: wrap; gap: 6px; font-size: .8rem; color: var(--muted); }
+.legend i { display: inline-block; width: 18px; height: 0; border-top: 2px solid; vertical-align: middle; margin-right: 6px; }
+.legend button { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 2px 10px; cursor: pointer; font-size: .78rem; }
+.legend button[aria-pressed="false"] { opacity: .45; text-decoration: line-through; }
+.legend > span { display: inline-flex; align-items: center; }
+
+/* ---------- 几何、剂量 ---------- */
+.geo { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; align-items: start; }
+@media (max-width: 760px) { .geo { grid-template-columns: minmax(0, 1fr); } }
+.dose { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 900px) { .dose { grid-template-columns: minmax(0, 1fr); } }
+.sliders { display: grid; gap: 6px; max-width: 560px; }
+.slider { display: grid; grid-template-columns: 10em minmax(0, 1fr) 3.6em; gap: 10px; align-items: center; font-size: .84rem; }
+.slider output { font-variant-numeric: tabular-nums; text-align: right; font-weight: 600; }
+
+/* ---------- 说明页 ---------- */
+.hero { padding: 26px 26px 22px; gap: 16px; background: linear-gradient(180deg, var(--accent-soft), var(--surface) 70%); }
+.hero h2 { font-size: 1.35rem; }
+.hero .lead { font-size: .95rem; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips span { font-size: .76rem; border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 2px 10px; color: var(--muted); }
+.steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 760px) { .steps { grid-template-columns: minmax(0, 1fr); } }
+.step { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 12px 14px; display: grid; gap: 4px; align-content: start; }
+.step .n { width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-size: .76rem; font-weight: 700; display: grid; place-items: center; }
+.step p { font-size: .82rem; color: var(--muted); }
+.about-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.about-grid .wide { grid-column: 1 / -1; }
+@media (max-width: 860px) { .about-grid { grid-template-columns: minmax(0, 1fr); } }
+.prose { display: grid; gap: 8px; font-size: .86rem; }
+.prose ul { margin: 0; padding-left: 1.2em; display: grid; gap: 5px; }
+.prose li::marker { color: var(--muted); }
+.defs { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 14px; font-size: .86rem; margin: 0; }
+.defs dt { font-weight: 600; color: var(--fg); white-space: nowrap; }
+.formula { font-size: .95rem; background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; overflow-x: auto; overflow-y: hidden; white-space: nowrap; }
+math { font-family: "Cambria Math", "STIX Two Math", "Latin Modern Math", math; }
+math mtext { font-family: var(--sans); font-size: .9em; }
+.formula mtd { text-align: left; padding: 1px 0; }
+svg text { font-family: var(--sans); }
+.refs { margin: 0; padding-left: 1.2em; display: grid; gap: 5px; font-size: .84rem; }
+
+/* ---------- 导出、免责声明、页脚 ---------- */
+.figdl { display: inline-flex; gap: 4px; }
+.figdl button { border: 1px solid var(--line); background: var(--surface); border-radius: 6px; padding: 2px 8px; font-size: .74rem; cursor: pointer; color: var(--muted); display: inline-flex; align-items: center; gap: 4px; }
+.figdl button:hover { color: var(--accent); border-color: var(--accent); }
+.actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: .8rem; }
+.actions .muted { overflow-wrap: anywhere; }
+.btn.sm { padding: 3px 10px; font-size: .78rem; }
+.disclaimer { font-size: .8rem; color: var(--muted); border-left: 3px solid var(--warn-line); padding: 2px 0 2px 10px; max-width: 80ch; }
+footer.foot { border-top: 1px solid var(--line); padding-top: 14px; font-size: .76rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px 16px; justify-content: space-between; }
+noscript p { margin: 24px auto; max-width: 640px; padding: 12px 16px; border: 1px solid var(--warn-line); background: var(--warn-bg); color: var(--warn-fg); border-radius: 8px; }
+
+/* ---------- 打印：浅色、去掉控件 ---------- */
+@media print {
+  :root:not(#_), :root[data-theme]:not(#_) {
+    --bg: #fff; --surface: #fff; --surface-2: #f7f9fb; --fg: #16202b; --muted: #5c6672; --line: #d5dae1; --grid: #eaedf1;
+    --accent: #1f6fd1; --accent-ink: #fff; --accent-soft: #e7f0fb; --ok-bg: #e2f4e7; --ok-fg: #0b6b2f; --no-bg: #fbe8e6; --no-fg: #9b1c1c;
+    --warn-bg: #fff5e1; --warn-fg: #7f4d00; --warn-line: #f3d18f; --good: #0b7a3a; --bad: #b42318; --shadow: none; color-scheme: light; }
+  body { padding: 0; font-size: 12px; }
+  .tools, nav.tabs, .figdl, .actions, .head .row .seg, .head .row .btn, #about-go, .banner .btn { display: none !important; }
+  .box, .figure { box-shadow: none; break-inside: avoid; }
+  .hero { background: none; }
+}
+</style>
+</head>
+<body>
+<noscript><p>本查看器需要启用 JavaScript。 / This viewer requires JavaScript.</p></noscript>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <div class="mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3.2"/></svg>
+      </div>
+      <div>
+        <h1>StrabSim <span data-i18n="app.viewer">Viewer</span></h1>
+        <div class="sub" data-i18n="app.sub">Binocular extraocular-muscle model and virtual strabismus cases</div>
+      </div>
+    </div>
+    <div class="tools">
+      <span class="stamp" id="stamp"></span>
+      <span class="seg" id="lang-seg" aria-label="Language / 语言"></span>
+      <button type="button" class="iconbtn" id="theme-btn"></button>
+    </div>
+  </header>
+  <nav class="tabs" aria-label="Pages" data-i18n-aria="nav.aria">
+    <button type="button" id="tab-about" data-view="about" data-i18n="tab.about">About</button>
+    <button type="button" id="tab-cases" data-view="cases" data-i18n="tab.cases">Cases</button>
+    <button type="button" id="tab-geometry" data-view="geometry" data-i18n="tab.geometry">Muscle geometry</button>
+    <button type="button" id="tab-dose" data-view="dose" data-i18n="tab.dose">Dose–response</button>
+  </nav>
+
+  <!-- ================= 说明 ================= -->
+  <section class="panel" id="view-about">
+    <div class="box hero">
+      <div data-lang="zh" class="prose" style="gap:10px">
+        <h2>StrabSim 查看器</h2>
+        <p class="lead">本查看器用于浏览 StrabSim 虚拟斜视病例集（4 类病理 × 3 个严重程度 × 10 种解剖，共 120 例），并以冻结的 L1 双眼眼外肌静力学模型在浏览器中计算任意手术方案的术后眼位。全部数据与求解器嵌入单个 HTML 文件，无需网络或安装。</p>
+      </div>
+      <div data-lang="en" class="prose" style="gap:10px">
+        <h2>StrabSim Viewer</h2>
+        <p class="lead">This viewer presents the StrabSim virtual strabismus cases (4 pathologies × 3 severities × 10 anatomies, 120 cases) and computes, in the browser, the post-operative alignment of any surgical plan with the frozen L1 binocular static model of the extraocular muscles. All data and the solver are embedded in a single HTML file; no network connection or installation is required.</p>
+      </div>
+      <p class="disclaimer" data-i18n="disc">For research and teaching only. All cases are virtual and results come from a computational model; they are not medical advice and must not be used for clinical decisions.</p>
+      <div class="chips" id="about-chips"></div>
+      <div class="steps">
+        <div class="step"><span class="n">1</span><h3 data-i18n="step1.h">Pick a case</h3><p data-i18n="step1.p">On the Cases page, choose a case by class, severity and anatomy variant; inspect the measurements, ground truth and fitted model.</p></div>
+        <div class="step"><span class="n">2</span><h3 data-i18n="step2.h">Design and evaluate a plan</h3><p data-i18n="step2.p">Choose a procedure and dose for each muscle and click Evaluate to compute the post-operative deviations in all gaze positions.</p></div>
+        <div class="step"><span class="n">3</span><h3 data-i18n="step3.h">Compare pre- and post-op</h3><p data-i18n="step3.p">Switch the nine-gaze and Hess charts to “Pre-op / Post-op” to see the plan's effect in every gaze direction.</p></div>
+      </div>
+      <div><button type="button" class="btn primary" id="about-go" data-i18n="about.go">Open cases →</button></div>
+    </div>
+
+    <div class="about-grid">
+      <div class="box wide">
+        <span class="eyebrow" data-i18n="about.model">Model</span>
+        <div class="prose" data-lang="zh">
+          <p>L1 是双眼眼外肌静力学模型：对给定的注视指令，按眼球所受力矩为零求解两眼的平衡眼位。</p>
+          <ul>
+            <li><b>几何。</b>每条肌肉由起点、滑轮与止点描述；滑轮至止点段与眼球相交时按无摩擦球面包绕处理。眼眶与眼外肌几何取自 Filip 等的开源 OpenSim 动眼模型 [1]，其几何基于 Iskander 等 [2] 并经小幅修改。四条直肌的滑轮位置取自 Clark 等的 MRI 测量值 [3]，并按主动滑轮假说 [4] 随眼位绕球心转动 0.5θ；下斜肌滑轮转动 0.38θ，系数由 Demer 等测得的下斜肌滑轮前后位移反推 [5]；上斜肌滑车固定。</li>
+            <li><b>肌力与眶组织。</b>肌肉张力采用 Robinson 的神经支配-长度-张力关系，眶组织采用其线性加三次项的弹性回复力矩，常数取自 Robinson 汇总的人眼肌肉力学测量，眶组织刚度、神经支配上限与肌力由三个全局参数按 9 个文献目标标定；拮抗肌的神经支配满足 Robinson 的交互支配关系 [6]。</li>
+            <li><b>双眼。</b>注视眼的目标眼位按 Listing 定律确定。两眼接受同一注视指令（Hering 定律）：先反求使注视眼对准目标的指令，再由同一指令求非注视眼的平衡眼位；偏斜为两眼视线方向之差。所需神经支配超过上限时，该注视位记为不可达。</li>
+            <li><b>手术。</b>后徙：止点沿大圆移动 d mm（巩膜弧长）；截除与折叠：肌-腱单元缩短 d mm；下斜肌部分切除与上斜肌断腱：按固定比例缩放该肌的总张力。</li>
+            <li><b>病理。</b>张力性集合偏移（C1）；下斜肌挛缩或上斜肌主动张力增益增大（C2）；外直肌麻痹伴内直肌继发挛缩（C3）；上斜肌麻痹伴下斜肌继发挛缩（C4）。麻痹以主动张力增益 g &lt; 1 表示，挛缩以肌-腱单元缩短表示。</li>
+          </ul>
+        </div>
+        <div class="prose" data-lang="en">
+          <p>L1 is a binocular static model of the extraocular muscles: for a given gaze command, the equilibrium position of each eye is obtained by setting the net moment on the globe to zero.</p>
+          <ul>
+            <li><b>Geometry.</b> Each muscle is described by its origin, pulley and insertion; where the pulley–insertion segment intersects the globe it wraps over the sphere without friction. Orbital and muscle geometry are taken from the open-source OpenSim oculomotor model of Filip et al. [1], whose geometry is based, with minor modifications, on Iskander et al. [2]. The four rectus pulleys are replaced by the MRI measurements of Clark et al. [3] and, following the active-pulley hypothesis [4], rotate about the globe centre by 0.5θ; the inferior-oblique pulley rotates by 0.38θ, a coefficient back-calculated from its anteroposterior shift measured by Demer et al. [5]; the superior-oblique trochlea is fixed.</li>
+            <li><b>Muscle force and orbital tissue.</b> Muscle tension follows Robinson's innervation–length–tension relation and orbital tissue his linear-plus-cubic restoring moment, with constants from the human measurements compiled by Robinson, and with the orbital stiffness, the upper innervation limit and the muscle strength scaled by three global parameters calibrated to nine published targets; antagonist innervations obey Robinson's reciprocal-innervation relation [6].</li>
+            <li><b>Binocular coupling.</b> The target position of the fixing eye follows Listing's law. Both eyes receive the same gaze command (Hering's law): the command that aligns the fixing eye with the target is found by inversion, and the same command gives the equilibrium of the non-fixing eye; the deviation is the difference between the two lines of sight. A gaze is unreachable when the required innervation exceeds its upper limit.</li>
+            <li><b>Surgery.</b> Recession moves the insertion d mm along a great circle (scleral arc length); resection and plication shorten the muscle–tendon unit by d mm; inferior-oblique myectomy and superior-oblique tenotomy scale the total tension of the muscle by a fixed ratio.</li>
+            <li><b>Pathology.</b> Tonic vergence offset (C1); inferior-oblique contracture or increased superior-oblique active gain (C2); lateral-rectus palsy with secondary medial-rectus contracture (C3); superior-oblique palsy with secondary inferior-oblique contracture (C4). Palsy is modelled as an active-tension gain g &lt; 1 and contracture as shortening of the muscle–tendon unit.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="box">
+        <span class="eyebrow" data-i18n="about.sym">Notation</span>
+        <dl class="defs" data-lang="zh">
+          <dt>H</dt><dd>水平偏斜，三棱镜度（Δ）；正值为内斜，负值为外斜。</dd>
+          <dt>V</dt><dd>垂直偏斜（Δ）；正值为右眼较高。</dd>
+          <dt>T</dt><dd>旋转偏斜（°），两眼 Fick 旋转角之差；正值为非注视眼外旋。</dd>
+          <dt>注视位</dt><dd>水平、垂直方向各取 0° 与 ±25°，共九个注视位。</dd>
+          <dt>视角</dt><dd>默认为患者视角（图右侧对应患者向右注视，与患者在 Hess 屏上所见一致），可切换为检查者视角。</dd>
+        </dl>
+        <dl class="defs" data-lang="en">
+          <dt>H</dt><dd>Horizontal deviation in prism dioptres (Δ); positive = esodeviation, negative = exodeviation.</dd>
+          <dt>V</dt><dd>Vertical deviation (Δ); positive = right eye higher.</dd>
+          <dt>T</dt><dd>Torsional deviation (°), the difference of the Fick torsion angles; positive = excyclotorsion of the non-fixing eye.</dd>
+          <dt>Gazes</dt><dd>0° and ±25° horizontally and vertically: nine gaze positions.</dd>
+          <dt>View</dt><dd>Patient's view by default (the right side of a chart is the patient's right gaze, as the patient sees a Hess screen); switchable to the examiner's view.</dd>
+        </dl>
+      </div>
+      <div class="box">
+        <span class="eyebrow" data-i18n="about.data">Virtual cases and observations</span>
+        <dl class="defs" data-lang="zh">
+          <dt>真值</dt><dd>由病例的隐藏参数（病理参数、肌肉被动刚度比例、滑轮前后位置）经 L1 计算，仅用于报告与验证。</dd>
+          <dt>测量</dt><dd>可见观测包括眼球运动评分与九方位偏斜；后者为习惯注视眼注视时九个注视位的偏斜加独立高斯噪声。σ 取 PEDIG 交替遮盖三棱镜试验单次测量的 95% 一致性界限除以 1.96：|偏斜| ≤ 20Δ 时 σ ≈ 2.1Δ，> 20Δ 时 σ ≈ 3.7Δ [7]；垂直偏斜沿用同一水平（模型假设）。另一眼注视时无测量。</dd>
+          <dt>拟合模型</dt><dd>标准解剖加已知眼轴长，病理参数以加权最小二乘拟合九方位偏斜测量值与双眼眼球运动评分。被动刚度与滑轮位置在拟合时未知、取标准值，因此 A1–A9 存在模型失配。</dd>
+          <dt>解剖变异</dt><dd>A0 为标准解剖；A1–A9 由拉丁超立方取样 [8] 生成（眼轴长、被动刚度比例、滑轮前后位置），其中眼轴最长的一组（A9）改为 28 mm，代表高度近视。</dd>
+        </dl>
+        <dl class="defs" data-lang="en">
+          <dt>True</dt><dd>Computed with L1 from the hidden case parameters (pathology, passive-stiffness scale, anteroposterior pulley position); used only for reporting and validation.</dd>
+          <dt>Measured</dt><dd>The visible observations are the duction scores and the nine-gaze deviations; the latter are the deviations in the nine gazes with the habitual fixing eye fixing, plus independent Gaussian noise. σ is the PEDIG 95 % limit of agreement for a single prism-and-alternate-cover measurement divided by 1.96: σ ≈ 2.1Δ for |deviation| ≤ 20Δ and ≈ 3.7Δ above [7]; vertical deviations use the same level (model assumption). There are no measurements with the other eye fixing.</dd>
+          <dt>Fitted model</dt><dd>Standard anatomy plus the known axial length, with pathology parameters fitted by weighted least squares to the measured nine-gaze deviations and the duction scores of both eyes. Passive stiffness and pulley position are unknown to the fit and set to standard values, so anatomies A1–A9 contain model mismatch.</dd>
+          <dt>Anatomy</dt><dd>A0 is the standard anatomy; A1–A9 are drawn by Latin hypercube sampling [8] (axial length, passive-stiffness scale, anteroposterior pulley position), with the longest axial length (A9) set to 28 mm to represent high myopia.</dd>
+        </dl>
+      </div>
+      <div class="box wide">
+        <span class="eyebrow" data-i18n="about.classes">Case classes</span>
+        <div style="overflow-x:auto"><table id="about-classes"></table></div>
+        <p class="note" data-lang="zh">每类 × 每档各 10 例（A0–A9）。C1、C2 中偶数号解剖取外斜或 V 征，奇数号取内斜或 A 征；C3、C4 的患眼均为右眼，习惯注视眼为左眼。严重程度按真值第一眼位偏斜定义（C1 为 |H|，C3 为 H，C4 为 V）；C2 的征幅度为上转 25° 与下转 25° 时水平偏斜之差的绝对值。</p>
+        <p class="note" data-lang="en">Ten cases (A0–A9) per class and severity. In C1 and C2, even-numbered anatomies carry exotropia or a V pattern, odd-numbered ones esotropia or an A pattern; in C3 and C4 the affected eye is always the right eye and the habitual fixing eye the left. Severity is defined by the true primary-position deviation (|H| for C1, H for C3, V for C4); the C2 pattern size is the absolute difference of the horizontal deviation between 25° elevation and 25° depression.</p>
+      </div>
+      <div class="box wide">
+        <span class="eyebrow" data-i18n="about.motility">Duction scores</span>
+        <p class="prose" data-lang="zh">单眼向各肌的诊断眼位作最大转动，与同一解剖的正常眼比较转动幅度，每相差 25% 记 1 级（−4 至 +4；负值为不足，正值为亢进）。该评分为确定性计算，不含测量噪声。</p>
+        <p class="prose" data-lang="en">Each eye rotates maximally into the diagnostic gaze of each muscle and the excursion is compared with a normal eye of the same anatomy, one grade per 25 % difference (−4 to +4; negative = under-action, positive = over-action). Grades are computed deterministically, without measurement noise.</p>
+      </div>
+      <div class="box">
+        <span class="eyebrow" data-i18n="about.file">About this file</span>
+        <ul class="prose" data-lang="zh" style="padding-left:1.2em;margin:0">
+          <li>StrabSim 查看器 <span class="js-ver"></span>（冻结版本），以 MIT 许可证发布。</li>
+          <li>方案评估用 L1 的 JavaScript 移植版在本机计算，与 Python 参考实现逐项一致（测试中差异小于 10⁻⁶ Δ）；预先算好的测量、真值与拟合偏斜保留 2 位小数。</li>
+          <li>导出：每张图右上角可下载 SVG（矢量）或 PNG（3 倍分辨率），导出图一律使用浅色配色；评估结果可导出为 JSON。</li>
+          <li>网址后加 <code>#C3-severe-A0</code> 打开某个病例，加 <code>#geometry</code>、<code>#dose</code> 打开对应页面。评估后网址带有方案（如 <code>#C3-severe-A0&amp;model=fitted&amp;plan=R:LR:recess:6</code>），打开该链接即重现并评估同一方案。</li>
+          <li>脚本接口：浏览器控制台中 <code>StrabViewer.evaluateNow(plan, model)</code> 同步评估当前病例。</li>
+        </ul>
+        <ul class="prose" data-lang="en" style="padding-left:1.2em;margin:0">
+          <li>StrabSim Viewer <span class="js-ver"></span> (frozen release), distributed under the MIT License.</li>
+          <li>Plans are evaluated locally with a JavaScript port of L1 that matches the Python reference implementation term by term (agreement within 10⁻⁶ Δ in the test suite); the precomputed measured, true and fitted deviations are stored to 2 decimals.</li>
+          <li>Export: every figure can be downloaded as SVG (vector) or PNG (3× resolution) from its top-right corner, always in the light palette; evaluation results can be exported as JSON.</li>
+          <li>Append <code>#C3-severe-A0</code> to the URL to open a case, or <code>#geometry</code> / <code>#dose</code> for those pages. After an evaluation the URL carries the plan (e.g. <code>#C3-severe-A0&amp;model=fitted&amp;plan=R:LR:recess:6</code>); opening such a link re-creates and evaluates the same plan.</li>
+          <li>Scripting: <code>StrabViewer.evaluateNow(plan, model)</code> in the browser console evaluates the current case synchronously.</li>
+        </ul>
+      </div>
+      <div class="box">
+        <span class="eyebrow" data-i18n="about.limits">Known limitations</span>
+        <ul class="prose" data-lang="zh" style="padding-left:1.2em;margin:0">
+          <li>静力学模型：不描述眼动动力学、融合与感觉适应，也不描述术后组织愈合与远期变化。</li>
+          <li>内直肌后徙的剂量效应较校准目标（成人内斜手术的剂量效应）偏大约 26%；超大量后徙后残留的转动范围估计偏低。</li>
+          <li>下斜肌滑轮的可动性为功能性实现：上转时滑轮前移量与测量一致 [5]，但垂直位移方向与测量相反。</li>
+          <li>病例为模型生成的虚拟病例；测量噪声只针对偏斜，眼球运动评分不含噪声。</li>
+        </ul>
+        <ul class="prose" data-lang="en" style="padding-left:1.2em;margin:0">
+          <li>Static model: eye-movement dynamics, fusion and sensory adaptation, post-operative healing and long-term drift are not represented.</li>
+          <li>The medial-rectus recession dose effect exceeds its calibration target (adult esotropia surgery) by about 26 %; rotations remaining after very large recessions are underestimated.</li>
+          <li>Inferior-oblique pulley mobility is a functional implementation: its anterior shift in elevation matches the measurement [5], but the direction of its vertical shift is opposite.</li>
+          <li>All cases are model-generated; measurement noise is applied to deviations only, not to duction scores.</li>
+        </ul>
+      </div>
+      <div class="box wide">
+        <span class="eyebrow" data-i18n="about.refs">References</span>
+        <ol class="refs">
+          <li>Filip K, Stanev D, Moustakas K. An open-source OpenSim oculomotor model for kinematics and dynamics simulation. arXiv:1807.07332; 2018.</li>
+          <li>Iskander J, Hossny M, Nahavandi S, del Porto L. An ocular biomechanic model for dynamic simulation of different eye movements. <i>J Biomech</i>. 2018;71:208–216. doi:10.1016/j.jbiomech.2018.02.006</li>
+          <li>Clark RA, Miller JM, Demer JL. Three-dimensional location of human rectus pulleys by path inflections in secondary gaze positions. <i>Invest Ophthalmol Vis Sci</i>. 2000;41(12):3787–3797.</li>
+          <li>Demer JL. The orbital pulley system: a revolution in concepts of orbital anatomy. <i>Ann N Y Acad Sci</i>. 2002;956:17–32. doi:10.1111/j.1749-6632.2002.tb02805.x</li>
+          <li>Demer JL, Oh SY, Clark RA, Poukens V. Evidence for a pulley of the inferior oblique muscle. <i>Invest Ophthalmol Vis Sci</i>. 2003;44(9):3856–3865. doi:10.1167/iovs.03-0160</li>
+          <li>Robinson DA. A quantitative analysis of extraocular muscle cooperation and squint. <i>Invest Ophthalmol</i>. 1975;14(11):801–825.</li>
+          <li>Pediatric Eye Disease Investigator Group. Interobserver reliability of the prism and alternate cover test in children with esotropia. <i>Arch Ophthalmol</i>. 2009;127(1):59–65. doi:10.1001/archophthalmol.2008.548</li>
+          <li>McKay MD, Beckman RJ, Conover WJ. A comparison of three methods for selecting values of input variables in the analysis of output from a computer code. <i>Technometrics</i>. 1979;21(2):239–245. doi:10.1080/00401706.1979.10489755</li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 病例 ================= -->
+  <section class="panel" id="view-cases" hidden>
+    <div class="cols">
+      <aside class="side">
+        <div class="box" aria-label="Choose a case" data-i18n-aria="pick.aria">
+          <div class="picker">
+            <span class="lab" data-i18n="pick.cls">Class</span><span class="seg" id="sel-cls"></span>
+            <span class="lab" data-i18n="pick.sev">Severity</span><span class="seg" id="sel-sev"></span>
+            <span class="lab" data-i18n="pick.anat">Anatomy</span>
+            <span style="display:flex;gap:8px;align-items:center"><select id="sel-anat" aria-label="Anatomy variant" data-i18n-aria="pick.anatAria" autocomplete="off"></select><span class="tag" id="anat-hint"></span></span>
+          </div>
+        </div>
+        <div class="box" id="info"></div>
+        <div class="box" id="params"></div>
+        <div class="box" id="motility"></div>
+      </aside>
+      <div class="main">
+        <div class="figure" id="planner">
+          <div class="head">
+            <h2 data-i18n="plan.h">Surgical plan</h2>
+            <div class="row">
+              <span class="seg" id="opt-model" aria-label="Model used for evaluation" data-i18n-aria="plan.modelAria"></span>
+              <button type="button" class="btn primary" id="btn-eval" data-i18n="plan.eval">Evaluate</button>
+              <button type="button" class="btn" id="btn-clear" data-i18n="plan.clear">Clear</button>
+            </div>
+          </div>
+          <div class="planwrap" id="plan-table"></div>
+          <div class="results" id="plan-results"></div>
+          <p class="note" data-lang="zh">术后眼位由 L1 模型的 JavaScript 移植版在本机计算（与 Python 参考实现逐项一致）；剂量限定在本研究设定的剂量边界内（方案表中各术式旁所示）。默认使用拟合模型（由测量值拟合得到）；切换为“真值”可得同一方案在真实（隐藏）参数下的效果，两者之差反映模型失配的影响。</p>
+          <p class="note" data-lang="en">Post-operative alignment is computed locally with the JavaScript port of L1 (term-by-term identical to the Python reference implementation); doses are limited to the bounds set in this study (shown next to each procedure in the plan table). The default is the fitted model, i.e. the model fitted to the measurements; switching to “True” evaluates the same plan with the true (hidden) parameters, and the difference reflects the effect of model mismatch.</p>
+        </div>
+        <div class="figure">
+          <div class="head">
+            <h2 data-i18n="nine.h">Nine-gaze deviation</h2>
+            <div class="row">
+              <span class="seg" id="opt-mode" aria-label="Content" data-i18n-aria="nine.modeAria"></span>
+              <span class="seg" id="opt-fix" aria-label="Fixing eye" data-i18n-aria="nine.fixAria"></span>
+              <span class="seg" id="opt-color" aria-label="Colour component" data-i18n-aria="nine.colAria"></span>
+              <span class="seg" id="opt-view" aria-label="View" data-i18n-aria="nine.viewAria"></span>
+              <span class="figdl" data-fig="nine"></span>
+            </div>
+          </div>
+          <div class="ninegrid" id="ninegrid"></div>
+          <p class="note" id="ng-note"></p>
+        </div>
+        <div class="figure">
+          <div class="head">
+            <h2 data-i18n="hess.h">Hess chart</h2>
+            <div class="row"><div class="legend" id="hess-legend"></div><span class="figdl" data-fig="hess"></span></div>
+          </div>
+          <div class="hessgrid" id="hessgrid"></div>
+          <p class="note" id="hess-note"></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 肌肉几何 ================= -->
+  <section class="panel" id="view-geometry" hidden>
+    <div class="figure">
+      <div class="head"><h2 data-i18n="geo.h">Standard right eye: extraocular muscle paths</h2><div class="row"><div class="legend" id="geo-legend"></div><span class="figdl" data-fig="geo"></span></div></div>
+      <div class="sliders">
+        <div class="slider"><label for="geo-h" data-i18n="geo.hl">Horizontal (+ adduction)</label><input type="range" id="geo-h" min="0" max="6" step="1" value="3"><output id="geo-h-out"></output></div>
+        <div class="slider"><label for="geo-v" data-i18n="geo.vl">Vertical (+ elevation)</label><input type="range" id="geo-v" min="0" max="6" step="1" value="3"><output id="geo-v-out"></output></div>
+      </div>
+      <div class="geo" id="geo"></div>
+      <p class="note" data-lang="zh">解剖坐标系（mm；原点为眼球中心，x 向前、y 向上、z 向颞侧）。圆点为滑轮，方块为止点，黑线为视线，灰色虚线为第一眼位时的肌肉路径。几何取自 Filip 等 [1]，直肌滑轮位置取自 Clark 等 [3]；直肌与下斜肌滑轮随眼球转动 k·θ（主动滑轮假说 [4]；下斜肌 k 由 [5] 标定），上斜肌滑车固定。眼位按 Listing 定律给出，步长 10°。参考文献见“说明”页。</p>
+      <p class="note" data-lang="en">Anatomical coordinates (mm; origin at the globe centre; x anterior, y superior, z temporal). Dots are pulleys, squares insertions, the black line the line of sight and grey dashes the muscle paths in primary position. Geometry from Filip et al. [1] with rectus pulley positions from Clark et al. [3]; rectus and inferior-oblique pulleys rotate with the globe by k·θ (active-pulley hypothesis [4]; inferior-oblique k calibrated from [5]); the superior-oblique trochlea is fixed. Eye positions follow Listing's law in 10° steps. References are listed on the About page.</p>
+    </div>
+  </section>
+
+  <!-- ================= 剂量-效应 ================= -->
+  <section class="panel" id="view-dose" hidden>
+    <div class="figure">
+      <div class="head"><h2 data-i18n="dose.h">Dose–response (standard anatomy)</h2><span class="figdl" data-fig="dose"></span></div>
+      <div class="dose" id="dose"></div>
+      <p class="note" data-lang="zh">左、中：标准解剖的共同性外斜 / 内斜 35Δ 病人（右眼注视，左眼或双眼手术），纵轴为第一眼位矫正量，虚线为完全矫正。右：正常眼单侧垂直直肌后徙后的第一眼位垂直偏斜。水平直肌不以正常眼作图，因为 L1 中同一剂量的矫正量随术前偏斜增大、接近正位时趋于饱和。曲线为模型输出；内直肌后徙的剂量效应较校准目标偏大约 26%（见“说明”页“已知局限”）。剂量范围与病例页方案表中的剂量边界相同。悬停数据点可查看数值。</p>
+      <p class="note" data-lang="en">Left, centre: a standard-anatomy patient with comitant exotropia / esotropia of 35Δ (right eye fixing; left-eye or bilateral surgery); the y-axis is the correction in primary position and the dashed line marks full correction. Right: primary-position vertical deviation after unilateral vertical-rectus recession in normal eyes. Horizontal recti are not plotted on normal eyes because in L1 the correction from a given dose grows with the pre-operative deviation and saturates near orthophoria. Curves are model output; the medial-rectus recession effect exceeds its calibration target by about 26 % (see Known limitations on the About page). Dose ranges are the same bounds as in the plan table on the Cases page. Hover over points for values.</p>
+    </div>
+  </section>
+
+  <footer class="foot"><span id="foot-stamp"></span><span data-i18n="foot.disc">For research and teaching only; not for clinical decision-making.</span></footer>
+</div>
+
+<script id="l1-src">/*__L1_JS__*/</script>
+<script>
+const DATA = /*__DATA__*/null;
+(function () {
+"use strict";
+const VERSION = "1.0.0";          // 查看器版本
+const NS = "http://www.w3.org/2000/svg";
+const CAT = DATA.palette.cat, DIV = DATA.palette.div;
+const byId = {};
+DATA.cases.forEach(c => { byId[c.id] = c; });
+const state = { cls: "C2", sev: "severe", anat: 0, fix: null, color: null, view: "patient", hidden: {}, model: "fitted", mode: "case" };
+
+/* ================= 中英文 ================= */
+const I18N = {
+  zh: {
+    "app.title": "StrabSim 查看器", "app.viewer": "查看器", "app.sub": "双眼眼外肌模型与虚拟斜视病例",
+    "stamp": "v{ver} · {n} 个病例 · 数据生成于 {date}", "nav.aria": "页面",
+    "theme.auto": "主题：自动", "theme.light": "主题：浅色", "theme.dark": "主题：深色",
+    "tab.about": "说明", "tab.cases": "病例", "tab.geometry": "肌肉几何", "tab.dose": "剂量-效应",
+    "step1.h": "选择病例", "step1.p": "在“病例”页按类别、档位和解剖变异选一个病例，查看测量值、真值与拟合模型。",
+    "step2.h": "设计并评估方案", "step2.p": "为每条肌肉选择术式和剂量，点“评估”，计算术后各注视位的偏斜。",
+    "step3.h": "对比术前术后", "step3.p": "九方位图和 Hess 图切换到“术前 / 术后”，看方案在各注视方向上的效果。",
+    "about.go": "打开病例 →", "about.sym": "符号约定", "about.data": "虚拟病例与观测", "about.limits": "已知局限", "about.refs": "参考文献",
+    "about.classes": "病例类别", "about.motility": "眼球运动评分", "about.file": "关于本文件",
+    "chip.cases": "{n} 个病例", "chip.design": "4 类病理 × 3 档 × 10 种解剖", "chip.offline": "离线可用，无需安装",
+    "cls.h.cls": "类别", "cls.h.name": "名称", "cls.h.path": "病理", "cls.h.sev": "轻 / 中 / 重", "cls.h.n": "病例数",
+    "C1": "共同性斜视", "C2": "A/V 征", "C3": "外展神经麻痹", "C4": "滑车神经麻痹",
+    "C1.path": "共同性外斜或内斜（张力性集合偏移）", "C2.path": "V 征（双眼下斜肌挛缩 + 外斜）或 A 征（双眼上斜肌亢进 + 内斜）",
+    "C3.path": "右眼部分性外展神经麻痹 + 内直肌继发挛缩", "C4.path": "右眼滑车神经麻痹 + 下斜肌继发挛缩",
+    "sev.C1": "|H| {x}Δ", "sev.C2": "征幅度 {x}Δ", "sev.C3": "内斜 {x}Δ", "sev.C4": "上斜视 {x}Δ",
+    "sev.mild": "轻", "sev.moderate": "中", "sev.severe": "重", "sev.line": "{s}度：{d}",
+    "pick.aria": "选择病例", "pick.cls": "类别", "pick.sev": "档位", "pick.anat": "解剖", "pick.anatAria": "解剖变异编号",
+    "anat.std": "A{a}（标准）", "anat.n": "A{a}", "anat.count": "共 {n} 组",
+    "eye.R": "右眼", "eye.L": "左眼", "eyeS.R": "右眼", "eyeS.L": "左眼",
+    "info.type": "类型", "info.sev": "档位", "info.meas": "测量", "info.axial": "眼轴", "info.passive": "被动刚度", "info.pulley": "滑轮偏移",
+    "info.measv": "{eye}注视（习惯注视眼）", "info.visible": "可见", "info.hidden": "隐藏", "info.hiddenAnt": "隐藏，+ 向前",
+    "kind.XT": "外斜", "kind.ET": "内斜", "kind.V": "V 征（双眼下斜肌挛缩 + 外斜 20Δ）", "kind.A": "A 征（双眼上斜肌亢进 + 内斜 20Δ）",
+    "kind.C3": "{eye}外直肌部分麻痹 + 内直肌继发挛缩", "kind.C4": "{eye}上斜肌麻痹 + 下斜肌继发挛缩",
+    "par.h": "病理参数", "par.name": "参数", "par.true": "真值", "par.fit": "拟合",
+    "par.note": "拟合使用九方位偏斜测量值、双眼眼球运动评分与眼轴长；被动刚度与滑轮位置取标准值。拟合代价（加权残差平方和）{c}。",
+    "p.tonic_deg": "张力性集合偏移（°）", "p.IO_contracture_mm": "下斜肌挛缩（mm）", "p.SO_gain": "上斜肌增益", "p.LR_gain": "外直肌增益", "p.MR_contracture_mm": "内直肌挛缩（mm）",
+    "mot.h": "眼球运动评分（测量）",
+    "plan.h": "手术方案评估", "plan.eval": "评估", "plan.reeval": "重新评估", "plan.busy": "计算中…", "plan.clear": "清空", "plan.modelAria": "评估所用模型",
+    "plan.muscle": "肌肉", "plan.op": "术式", "plan.dose": "剂量（mm）", "plan.none": "不手术", "plan.nOps": "{n} 项",
+    "m.LR": "外直肌", "m.MR": "内直肌", "m.SR": "上直肌", "m.IR": "下直肌", "m.SO": "上斜肌", "m.IO": "下斜肌",
+    "op.recess": "后徙", "op.resect": "截除", "op.resect.SO": "折叠", "op.remove.SO": "断腱", "op.remove.IO": "部分切除",
+    "model.fitted": "拟合模型", "model.true": "真值", "model.fitted.in": "拟合模型", "model.true.in": "真值",
+    "res.preSub": "{model}，{eye}注视",
+    "res.hint": "选择术式和剂量后点“评估”。",
+    "res.preD0": "术前第一眼位 H / V", "res.t0": "第一眼位旋转 T", "res.nm": "手术肌肉数", "res.d0": "术后第一眼位 H / V", "res.meta": "方案：{plan}。模型：{model}，用时 {s} 秒。",
+    "res.pre": "术前 {v}", "res.muscles": "{n} 条肌肉", "res.unreach": "不可达", "res.secs": "{s} 秒",
+    "res.stale": "方案已修改：下面仍是上一次评估的结果（{plan}）。", "res.staleBtn": "重新评估",
+    "warn.nan": "左右眼分别注视时共 18 个注视位，术后有 {post} 个不可达（术前 {pre} 个）：方案可能造成新的转动受限",
+    "plan.nosurg": "不手术", "plan.item": "{eye} {m} {op}{d}", "plan.sep": "，",
+    "nine.h": "九方位偏斜", "nine.modeAria": "显示内容", "nine.fixAria": "注视眼", "nine.colAria": "着色分量", "nine.viewAria": "视角",
+    "nine.case": "测量 / 真值 / 拟合", "nine.plan": "术前 / 术后", "nine.fixR": "右眼注视", "nine.fixL": "左眼注视",
+    "nine.colH": "按 H 着色", "nine.colV": "按 V 着色", "nine.patient": "患者视角", "nine.examiner": "检查者视角",
+    "nine.planTitle": "先在上方输入方案并评估",
+    "nine.meas": "测量（含噪声）", "nine.true": "真值", "nine.fit": "拟合模型", "nine.pre": "术前（{model}）", "nine.post": "术后（{model}）", "nine.postStale": "术后（上次评估的方案）",
+    "nine.unreach": "不可达", "nine.nomeas": "未测",
+    "nine.note": "{eye}注视；{view}；注视位 ±25°。底色按 {comp} 着色：红 = 正、蓝 = 负、灰 ≈ 0，色标 ±{vmax}Δ（各图共用）。H：+ 内斜 / − 外斜；V：+ 右眼高；T：+ 非注视眼外旋。",
+    "nine.vPatient": "患者视角（图右侧 = 患者向右注视）", "nine.vExaminer": "检查者视角（图右侧 = 患者向左注视）",
+    "nine.measOnly": " 测量只在习惯注视眼注视时进行。", "nine.planNote": " 方案：{plan}。",
+    "hess.h": "Hess 图", "hess.true": "真值", "hess.fit": "拟合模型", "hess.pre": "术前（{model}）", "hess.post": "术后",
+    "hess.title": "{eye}（{other}注视）", "hess.miss": "{label} {n} 个目标不可达", "hess.toggle": "点击显示或隐藏",
+    "hess.axP": "水平（°，+ 患者右侧）", "hess.axE": "水平（°，检查者视角）",
+    "hess.base": "某眼的图 = 另一眼注视各目标时该眼的注视方向（度）。灰色十字为目标：内野 15°（8 点）、外野 30°（16 点），按 Fick 角等间隔，未做切线屏投影。注视眼对不准的目标不画。",
+    "hess.caseNote": " 实线为真值，虚线为拟合模型（画在上层，两者重合时交替可见）。点击图例可隐藏某一层。",
+    "hess.planNote": " 实线为术前，虚线为术后，同一模型（{model}）。点击图例可隐藏某一层。",
+    "hess.staleNote": " 注意：方案已修改，术后曲线仍对应上一次评估的方案。",
+    "geo.h": "标准右眼：眼外肌路径", "geo.hl": "水平（+ 内转）", "geo.vl": "垂直（+ 上转）",
+    "geo.top": "上面观", "geo.side": "颞侧面观", "geo.front": "正面观（从前方看，颞侧在左）", "geo.temporal": "颞侧", "geo.nasal": "鼻侧", "geo.ant": "前", "geo.sup": "上",
+    "geo.axes": "横轴正向：{x}　纵轴正向：{y}（mm）", "geo.fixed": "滑车固定",
+    "dose.h": "剂量-效应（标准解剖）", "dose.x": "剂量（mm）", "dose.full": "完全矫正", "dose.tip": "{label}：{x} mm → {y}Δ",
+    "disc": "仅供研究与教学使用。病例均为虚拟病例，结果来自计算模型，不构成医疗建议，不能用于临床决策。",
+    "foot.disc": "仅供研究与教学使用，不用于临床决策。", "foot.stamp": "StrabSim 查看器 v{ver} · 数据生成于 {date} · MIT 许可证",
+    "about.model": "模型",
+    "dl.title": "下载本图（{f}）",
+    "fig.cap.nine": "{id} · {eye}注视 · {view} · 按 {comp} 着色", "fig.cap.hess": "{id} · {view}",
+    "fig.cap.geo": "眼位：水平 {h}°，垂直 {v}°（+ 内转 / + 上转）",
+    "res.json": "导出结果（JSON）", "res.link": "复制链接", "res.copied": "已复制。打开该链接会自动重现并评估这个方案。", "res.copyFail": "无法写入剪贴板，请手动复制：",
+  },
+  en: {
+    "app.title": "StrabSim Viewer", "app.viewer": "Viewer", "app.sub": "Binocular extraocular-muscle model and virtual strabismus cases",
+    "stamp": "v{ver} · {n} cases · data built {date}", "nav.aria": "Pages",
+    "theme.auto": "Theme: auto", "theme.light": "Theme: light", "theme.dark": "Theme: dark",
+    "tab.about": "About", "tab.cases": "Cases", "tab.geometry": "Muscle geometry", "tab.dose": "Dose–response",
+    "step1.h": "Pick a case", "step1.p": "On the Cases page, choose a case by class, severity and anatomy variant; inspect the measurements, ground truth and fitted model.",
+    "step2.h": "Design and evaluate a plan", "step2.p": "Choose a procedure and dose for each muscle and click Evaluate to compute the post-operative deviations in all gaze positions.",
+    "step3.h": "Compare pre- and post-op", "step3.p": "Switch the nine-gaze and Hess charts to “Pre-op / Post-op” to see the plan's effect in every gaze direction.",
+    "about.go": "Open cases →", "about.sym": "Notation", "about.data": "Virtual cases and observations", "about.limits": "Known limitations", "about.refs": "References",
+    "about.classes": "Case classes", "about.motility": "Duction scores", "about.file": "About this file",
+    "chip.cases": "{n} cases", "chip.design": "4 pathologies × 3 severities × 10 anatomies", "chip.offline": "works offline, no install",
+    "cls.h.cls": "Class", "cls.h.name": "Name", "cls.h.path": "Pathology", "cls.h.sev": "Mild / moderate / severe", "cls.h.n": "Cases",
+    "C1": "Comitant strabismus", "C2": "A/V pattern", "C3": "Abducens (VI) palsy", "C4": "Trochlear (IV) palsy",
+    "C1.path": "Comitant exo- or esotropia (tonic vergence offset)", "C2.path": "V pattern (bilateral IO contracture + exotropia) or A pattern (bilateral SO overaction + esotropia)",
+    "C3.path": "Partial right sixth-nerve palsy + secondary MR contracture", "C4.path": "Right fourth-nerve palsy + secondary IO contracture",
+    "sev.C1": "|H| {x}Δ", "sev.C2": "pattern {x}Δ", "sev.C3": "ET {x}Δ", "sev.C4": "hypertropia {x}Δ",
+    "sev.mild": "Mild", "sev.moderate": "Moderate", "sev.severe": "Severe", "sev.line": "{s}: {d}",
+    "pick.aria": "Choose a case", "pick.cls": "Class", "pick.sev": "Severity", "pick.anat": "Anatomy", "pick.anatAria": "Anatomy variant",
+    "anat.std": "A{a} (standard)", "anat.n": "A{a}", "anat.count": "{n} variants",
+    "eye.R": "right eye", "eye.L": "left eye", "eyeS.R": "RE", "eyeS.L": "LE",
+    "info.type": "Type", "info.sev": "Severity", "info.meas": "Measured", "info.axial": "Axial length", "info.passive": "Passive stiffness", "info.pulley": "Pulley offset",
+    "info.measv": "{Eye} fixing (habitual)", "info.visible": "visible", "info.hidden": "hidden", "info.hiddenAnt": "hidden, + anterior",
+    "kind.XT": "Exotropia", "kind.ET": "Esotropia", "kind.V": "V pattern (bilateral IO contracture + XT 20Δ)", "kind.A": "A pattern (bilateral SO overaction + ET 20Δ)",
+    "kind.C3": "Partial LR palsy of the {eye} + secondary MR contracture", "kind.C4": "SO palsy of the {eye} + secondary IO contracture",
+    "par.h": "Pathology parameters", "par.name": "Parameter", "par.true": "True", "par.fit": "Fitted",
+    "par.note": "The fit uses the measured nine-gaze deviations, the duction scores of both eyes and the axial length; passive stiffness and pulley position are set to standard values. Fit cost (weighted sum of squared residuals) {c}.",
+    "p.tonic_deg": "Tonic vergence offset (°)", "p.IO_contracture_mm": "IO contracture (mm)", "p.SO_gain": "SO gain", "p.LR_gain": "LR gain", "p.MR_contracture_mm": "MR contracture (mm)",
+    "mot.h": "Duction scores (measured)",
+    "plan.h": "Surgical plan", "plan.eval": "Evaluate", "plan.reeval": "Re-evaluate", "plan.busy": "Computing…", "plan.clear": "Clear", "plan.modelAria": "Model used for evaluation",
+    "plan.muscle": "Muscle", "plan.op": "Procedure", "plan.dose": "Dose (mm)", "plan.none": "None", "plan.nOps": "{n} procedure{s}",
+    "m.LR": "lateral rectus", "m.MR": "medial rectus", "m.SR": "superior rectus", "m.IR": "inferior rectus", "m.SO": "superior oblique", "m.IO": "inferior oblique",
+    "op.recess": "Recession", "op.resect": "Resection", "op.resect.SO": "Plication", "op.remove.SO": "Tenotomy", "op.remove.IO": "Myectomy",
+    "model.fitted": "Fitted model", "model.true": "True", "model.fitted.in": "fitted model", "model.true.in": "true model",
+    "res.preSub": "{model}, {eye} fixing",
+    "res.hint": "Choose procedures and doses, then click Evaluate.",
+    "res.preD0": "Pre-op primary H / V", "res.t0": "Primary T", "res.nm": "Operated muscles", "res.d0": "Post-op primary H / V", "res.meta": "Plan: {plan}. Model: {model}, computed in {s} s.",
+    "res.pre": "pre-op {v}", "res.muscles": "{n} muscle{s}", "res.unreach": "unreachable", "res.secs": "{s} s",
+    "res.stale": "Plan changed — the results below are still from the previous evaluation ({plan}).", "res.staleBtn": "Re-evaluate",
+    "warn.nan": "{post} of the 18 gaze positions (nine with each eye fixing) are unreachable after surgery vs {pre} before: the plan may cause new restriction",
+    "plan.nosurg": "No surgery", "plan.item": "{eye} {m} {op}{d}", "plan.sep": ", ",
+    "nine.h": "Nine-gaze deviation", "nine.modeAria": "Content", "nine.fixAria": "Fixing eye", "nine.colAria": "Colour component", "nine.viewAria": "View",
+    "nine.case": "Measured / true / fitted", "nine.plan": "Pre-op / post-op", "nine.fixR": "RE fixing", "nine.fixL": "LE fixing",
+    "nine.colH": "Colour by H", "nine.colV": "Colour by V", "nine.patient": "Patient view", "nine.examiner": "Examiner view",
+    "nine.planTitle": "Enter and evaluate a plan above first",
+    "nine.meas": "Measured (noisy)", "nine.true": "True", "nine.fit": "Fitted model", "nine.pre": "Pre-op ({model})", "nine.post": "Post-op ({model})", "nine.postStale": "Post-op (previous plan)",
+    "nine.unreach": "Unreachable", "nine.nomeas": "Not measured",
+    "nine.note": "{Eye} fixing; {view}; gazes ±25°. Cells coloured by {comp}: red = positive, blue = negative, grey ≈ 0; scale ±{vmax}Δ (shared). H: + eso / − exo; V: + right eye higher; T: + excyclotorsion of the non-fixing eye.",
+    "nine.vPatient": "patient's view (right side = patient looking right)", "nine.vExaminer": "examiner's view (right side = patient looking left)",
+    "nine.measOnly": " Measurements exist only with the habitual fixing eye fixing.", "nine.planNote": " Plan: {plan}.",
+    "hess.h": "Hess chart", "hess.true": "True", "hess.fit": "Fitted model", "hess.pre": "Pre-op ({model})", "hess.post": "Post-op",
+    "hess.title": "{Eye} ({other} fixing)", "hess.miss": "{label}: {n} targets unreachable", "hess.toggle": "Click to show or hide",
+    "hess.axP": "Horizontal (°, + patient's right)", "hess.axE": "Horizontal (°, examiner's view)",
+    "hess.base": "Each chart shows where that eye points while the other eye fixates each target (degrees). Grey crosses are targets: inner field 15° (8 points), outer field 30° (16 points), equally spaced in Fick angles (no tangent-screen projection). Targets the fixing eye cannot reach are not drawn.",
+    "hess.caseNote": " Solid = true, dashed = fitted model (drawn on top; where they coincide both stay visible). Click the legend to hide a layer.",
+    "hess.planNote": " Solid = pre-op, dashed = post-op, same model ({model}). Click the legend to hide a layer.",
+    "hess.staleNote": " Note: the plan has changed; the post-op curves still show the previously evaluated plan.",
+    "geo.h": "Standard right eye: extraocular muscle paths", "geo.hl": "Horizontal (+ adduction)", "geo.vl": "Vertical (+ elevation)",
+    "geo.top": "Top view", "geo.side": "Temporal view", "geo.front": "Front view (temporal on the left)", "geo.temporal": "temporal", "geo.nasal": "nasal", "geo.ant": "anterior", "geo.sup": "superior",
+    "geo.axes": "horizontal axis: + {x}; vertical axis: + {y} (mm)", "geo.fixed": "trochlea fixed",
+    "dose.h": "Dose–response (standard anatomy)", "dose.x": "Dose (mm)", "dose.full": "Full correction", "dose.tip": "{label}: {x} mm → {y}Δ",
+    "disc": "For research and teaching only. All cases are virtual and results come from a computational model; they are not medical advice and must not be used for clinical decisions.",
+    "foot.disc": "For research and teaching only; not for clinical decision-making.", "foot.stamp": "StrabSim Viewer v{ver} · data built {date} · MIT License",
+    "about.model": "Model",
+    "dl.title": "Download this figure ({f})",
+    "fig.cap.nine": "{id} · {Eye} fixing · {view} · coloured by {comp}", "fig.cap.hess": "{id} · {view}",
+    "fig.cap.geo": "Eye position: horizontal {h}°, vertical {v}° (+ adduction / + elevation)",
+    "res.json": "Export results (JSON)", "res.link": "Copy link", "res.copied": "Copied. Opening this link re-creates and evaluates the plan.", "res.copyFail": "Clipboard unavailable — copy manually:",
+  },
+};
+/* 剂量-效应图的标题与图例来自 viz.compute.dose_panels（中文），英文界面按此表翻译；未列出的保留原文 */
+const DATA_EN = {
+  "外斜 35Δ（右眼注视）": "Exotropia 35Δ (RE fixing)", "内斜 35Δ（右眼注视）": "Esotropia 35Δ (RE fixing)", "正常眼（左眼注视）": "Normal eyes (LE fixing)",
+  "第一眼位矫正量（Δ）": "Correction in primary position (Δ)", "第一眼位 V（Δ，+ 右眼高）": "Primary-position V (Δ, + right eye up)",
+  "左眼后徙 LR": "LE LR recession", "左眼截除 MR": "LE MR resection", "双眼后徙 LR": "Bilateral LR recession",
+  "左眼后徙 MR": "LE MR recession", "左眼截除 LR": "LE LR resection", "双眼后徙 MR": "Bilateral MR recession",
+  "右眼后徙 SR": "RE SR recession", "右眼后徙 IR": "RE IR recession",
+};
+const SEV_X = { C1: [20, 35, 50], C2: [15, 20, 25], C3: [15, 25, 35], C4: [4, 7, 10] };
+const SEV = ["mild", "moderate", "severe"];
+let LANG = "en";
+function t(k, p) {
+  let s = I18N[LANG][k];
+  if (s === undefined) s = I18N.zh[k];
+  if (s === undefined) return k;
+  if (p) for (const x in p) s = s.split("{" + x + "}").join(p[x]);
+  return s;
+}
+const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
+const eyeName = s => t("eye." + s);
+const eyeShort = s => t("eyeS." + s);
+const dataText = s => (LANG === "en" && DATA_EN[s]) || s;
+const sevText = (cls, sev) => t("sev." + cls, { x: SEV_X[cls][SEV.indexOf(sev)] });
+const MODELKEY = { fitted: "model.fitted", true: "model.true" };
+const modelName = m => t(MODELKEY[m]);
+const modelIn = m => t(MODELKEY[m] + ".in");     // 句中用（英文小写）
+function applyStatic() {
+  document.documentElement.lang = LANG === "en" ? "en" : "zh-CN";
+  document.title = t("app.title");
+  document.querySelectorAll("[data-i18n]").forEach(e => { e.textContent = t(e.dataset.i18n); });
+  document.querySelectorAll("[data-i18n-aria]").forEach(e => { e.setAttribute("aria-label", t(e.dataset.i18nAria)); });
+  document.getElementById("stamp").textContent = t("stamp", { ver: VERSION, n: DATA.cases.length, date: DATA.generated });
+  document.getElementById("foot-stamp").textContent = t("foot.stamp", { ver: VERSION, date: DATA.generated });
+  document.querySelectorAll(".js-ver").forEach(e => { e.textContent = "v" + VERSION; });
+  document.querySelectorAll(".figdl").forEach(box => {
+    box.innerHTML = ["svg", "png"].map(f => { const lab = esc(t("dl.title", { f: f.toUpperCase() }));
+      return `<button type="button" data-fmt="${f}" title="${lab}" aria-label="${lab}"><span aria-hidden="true">↓</span>${f.toUpperCase()}</button>`; }).join("");
+  });
+  seg(document.getElementById("lang-seg"), [["zh", "中文"], ["en", "EN"]], LANG, setLang, "lang");
+  renderTheme();
+}
+
+/* ================= 主题 ================= */
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* 隐私模式等 */ } },
+};
+let THEME = store.get("strab-theme") || "auto";
+function renderTheme() {
+  if (THEME === "auto") document.documentElement.removeAttribute("data-theme");
+  else document.documentElement.setAttribute("data-theme", THEME);
+  const b = document.getElementById("theme-btn");
+  const icon = THEME === "dark" ? "☾" : THEME === "light" ? "☀" : "◐";
+  b.innerHTML = `<span aria-hidden="true">${icon}</span><span>${t("theme." + THEME)}</span>`;
+}
+document.getElementById("theme-btn").addEventListener("click", () => {
+  THEME = { auto: "light", light: "dark", dark: "auto" }[THEME];
+  store.set("strab-theme", THEME);
+  renderTheme();
+});
+
+/* ================= 小工具 ================= */
+function el(tag, attrs, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs || {}) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function txt(parent, x, y, s, attrs) {
+  const e = el("text", Object.assign({ x, y, fill: "currentColor" }, attrs || {}), parent);
+  e.textContent = s;
+  return e;
+}
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const fmt = (v, d = 1) => (v === null || v === undefined) ? "—" : (v < 0 ? "−" : "+") + Math.abs(v).toFixed(d);
+const fmtPlain = (v, d = 2) => (v === null || v === undefined) ? "—" : String(Number(v).toFixed(d)).replace("-", "−");
+function hex2rgb(h) { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+const DIVRGB = DIV.map(hex2rgb);
+function divColor(v) {               // v ∈ [−1, 1]
+  v = Math.max(-1, Math.min(1, v));
+  const x = (v + 1) * 2, i = Math.min(3, Math.floor(x)), f = x - i;
+  const a = DIVRGB[i], b = DIVRGB[i + 1];
+  return a.map((u, k) => Math.round(u + (b[k] - u) * f));
+}
+function lum(rgb) {
+  const c = rgb.map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
+  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+}
+function textOn(rgb) {               // 按 WCAG 对比度选白字或深色字
+  const L = lum(rgb), cw = 1.05 / (L + 0.05), cd = (L + 0.05) / (lum(hex2rgb("#191919")) + 0.05);
+  return cw >= cd ? "#ffffff" : "#191919";
+}
+function seg(container, items, current, onPick, idPrefix) {
+  container.innerHTML = "";
+  items.forEach(([val, label]) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = label; b.id = `${idPrefix}-${val}`;
+    b.setAttribute("aria-pressed", String(val === current));
+    b.addEventListener("click", () => onPick(val));
+    container.appendChild(b);
+  });
+}
+const isNum = v => v !== null && v !== undefined && !Number.isNaN(v);
+
+/* ================= 病例选择 ================= */
+function currentCase() {
+  return byId[`${state.cls}-${state.sev}-A${state.anat}`] ||
+    DATA.cases.find(c => c.cls === state.cls && c.sev === state.sev) || DATA.cases[0];
+}
+const classes = [...new Set(DATA.cases.map(c => c.cls))].sort();
+function anatOptions() {
+  const sel = document.getElementById("sel-anat");
+  const avail = DATA.cases.filter(c => c.cls === state.cls && c.sev === state.sev).map(c => c.anat).sort((a, b) => a - b);
+  sel.innerHTML = avail.map(a => `<option value="${a}">${t(a === 0 ? "anat.std" : "anat.n", { a })}</option>`).join("");
+  if (!avail.includes(state.anat)) state.anat = avail[0];
+  sel.value = String(state.anat);
+}
+function renderPickers() {
+  seg(document.getElementById("sel-cls"), classes.map(c => [c, c]), state.cls, v => { state.cls = v; state.fix = null; state.color = null; renderCase(); }, "cls");
+  const sevs = SEV.filter(s => DATA.cases.some(c => c.cls === state.cls && c.sev === s));
+  seg(document.getElementById("sel-sev"), sevs.map(s => [s, t("sev." + s)]), state.sev, v => { state.sev = v; renderCase(); }, "sev");
+  anatOptions();
+}
+document.getElementById("sel-anat").addEventListener("change", e => { state.anat = Number(e.target.value); renderCase(); });
+
+function caseKind(c) {
+  if (c.cls === "C1") return t(c.pathology.tonic_deg < 0 ? "kind.XT" : "kind.ET");
+  if (c.cls === "C2") return t(c.pathology.IO_contracture_mm ? "kind.V" : "kind.A");
+  return t("kind." + c.cls, { eye: eyeName(c.affected) });
+}
+function renderInfo(c) {
+  document.getElementById("info").innerHTML = `
+    <div class="case-title"><h3>${c.id}</h3><span class="chip">${esc(t(c.cls))}</span></div>
+    <dl>
+      <dt>${t("info.type")}</dt><dd>${esc(caseKind(c))}</dd>
+      <dt>${t("info.sev")}</dt><dd>${esc(t("sev.line", { s: t("sev." + c.sev), d: sevText(c.cls, c.sev) }))}</dd>
+      <dt>${t("info.meas")}</dt><dd>${esc(t("info.measv", { eye: eyeName(c.fix), Eye: cap(eyeName(c.fix)) }))}</dd>
+      <dt>${t("info.axial")}</dt><dd>${fmtPlain(c.anatomy.axial_mm)} mm <span class="vis">· ${t("info.visible")}</span></dd>
+      <dt>${t("info.passive")}</dt><dd>× ${fmtPlain(c.anatomy.passive_scale, 3)} <span class="vis">· ${t("info.hidden")}</span></dd>
+      <dt>${t("info.pulley")}</dt><dd>${fmtPlain(c.anatomy.pulley_ap_mm)} mm <span class="vis">· ${t("info.hiddenAnt")}</span></dd>
+    </dl>`;
+  const rows = c.fit.names.map((n, i) => `<tr><td>${esc(t("p." + n))}</td><td>${fmtPlain(c.pathology[n] ?? (n === "SO_gain" ? 1 : 0), 3)}</td><td>${fmtPlain(c.fit.best[i], 3)}</td></tr>`).join("");
+  document.getElementById("params").innerHTML = `<h3>${t("par.h")}</h3>
+    <table><thead><tr><th>${t("par.name")}</th><th>${t("par.true")}</th><th>${t("par.fit")}</th></tr></thead><tbody>${rows}</tbody></table>
+    <p class="note">${esc(t("par.note", { c: fmtPlain(c.fit.cost, 2) }))}</p>`;
+  const ms = L1.MUSCLES;
+  const grade = v => v === 0 ? "0" : (v > 0 ? "+" : "−") + Math.abs(v);
+  const mrow = s => `<tr><td>${eyeShort(s)}</td>${ms.map(m => `<td>${grade(c.motility[s][m])}</td>`).join("")}</tr>`;
+  document.getElementById("motility").innerHTML = `<h3>${t("mot.h")}</h3>
+    <table><thead><tr><th></th>${ms.map(m => `<th>${m}</th>`).join("")}</tr></thead><tbody>${mrow("R")}${mrow("L")}</tbody></table>`;
+}
+
+/* ================= 方案 ================= */
+const PL = DATA.planning;
+const opName = (m, op) => {
+  const k = `op.${op}.${m}`;
+  return I18N.zh[k] !== undefined ? t(k) : t("op." + op);
+};
+const plans = {}, results = {};
+function getPlan(c) { return plans[c.id] || (plans[c.id] = {}); }
+function planList(c) {
+  const p = getPlan(c), out = [];
+  ["R", "L"].forEach(s => L1.MUSCLES.forEach(m => { const it = p[s + m]; if (it && it.op !== "none") out.push([s, m, it.op, it.dose]); }));
+  return out;
+}
+function planText(plan) {
+  if (!plan.length) return t("plan.nosurg");
+  return plan.map(([s, m, op, d]) => t("plan.item", { eye: eyeShort(s), m, op: LANG === "en" ? opName(m, op).toLowerCase() : opName(m, op), d: d === null ? "" : " " + d.toFixed(1) + " mm" })).join(t("plan.sep"));
+}
+function planResult(c) { return results[`${c.id}|${state.model}`]; }
+function isStale(c) {                  // 方案在上次评估后被改过
+  const res = planResult(c);
+  return !!res && JSON.stringify(planList(c)) !== JSON.stringify(res.plan);
+}
+function boundsOf(m, op) { return (PL.bounds[m].find(x => x[0] === op) || [null, null])[1]; }
+function renderPlanTable(c) {
+  const p = getPlan(c), host = document.getElementById("plan-table");
+  host.innerHTML = ["R", "L"].map(s => {
+    const n = L1.MUSCLES.filter(m => p[s + m] && p[s + m].op !== "none").length;
+    let html = `<div class="eyeplan"><div class="cap"><span>${cap(eyeName(s))}</span><span class="muted" style="font-weight:400">${n ? t("plan.nOps", { n, s: n === 1 ? "" : "s" }) : ""}</span></div>
+      <table><thead><tr><th>${t("plan.muscle")}</th><th>${t("plan.op")}</th><th>${t("plan.dose")}</th></tr></thead><tbody>`;
+    L1.MUSCLES.forEach(m => {
+      const it = p[s + m] || { op: "none", dose: null };
+      const b = boundsOf(m, it.op);
+      const opts = [`<option value="none">${t("plan.none")}</option>`].concat(PL.bounds[m].map(([op]) => `<option value="${op}"${it.op === op ? " selected" : ""}>${esc(opName(m, op))}</option>`));
+      html += `<tr class="${it.op !== "none" ? "on" : ""}"><td class="mus"><b>${m}</b><span>${esc(t("m." + m))}</span></td>
+        <td><select autocomplete="off" id="op-${s}${m}" data-k="${s}${m}" aria-label="${esc(eyeName(s) + " " + m + " " + t("plan.op"))}">${opts.join("")}</select></td>
+        <td><div class="dose"><input type="number" id="dose-${s}${m}" data-k="${s}${m}" step="0.5" aria-label="${esc(eyeName(s) + " " + m + " " + t("plan.dose"))}"${b ? ` min="${b[0]}" max="${b[1]}" value="${it.dose}"` : " disabled"}>${b ? `<span class="rng">${b[0]}–${b[1]}</span>` : ""}</div></td></tr>`;
+    });
+    return html + "</tbody></table></div>";
+  }).join("");
+  host.querySelectorAll("select").forEach(sel => sel.addEventListener("change", () => {
+    const k = sel.dataset.k, m = k.slice(1), op = sel.value, b = boundsOf(m, op);
+    getPlan(c)[k] = { op, dose: b ? Math.round((b[0] + b[1]) / 2 * 2) / 2 : null };
+    renderPlanTable(c); planChanged(c);
+    document.getElementById("op-" + k).focus();
+  }));
+  host.querySelectorAll("input[type=number]").forEach(inp => {
+    const k = inp.dataset.k, m = k.slice(1);
+    const clamp = v => { const b = boundsOf(m, getPlan(c)[k].op); return Math.min(b[1], Math.max(b[0], Number.isFinite(v) ? v : b[0])); };
+    inp.addEventListener("input", () => {            // 输入时即标记结果过期（不改写输入框）
+      if (inp.value === "") return;
+      getPlan(c)[k].dose = clamp(Number(inp.value)); planChanged(c);
+    });
+    inp.addEventListener("change", () => {
+      const v = clamp(Number(inp.value));
+      getPlan(c)[k].dose = v; inp.value = v; planChanged(c);
+    });
+  });
+  seg(document.getElementById("opt-model"), [["fitted", t("model.fitted")], ["true", t("model.true")]], state.model,
+    v => { state.model = v; renderPlanTable(c); renderResults(c); renderNine(c); renderHess(c); syncHash(); }, "model");
+  renderEvalButton(c);
+}
+function planChanged(c) {
+  renderResults(c); renderEvalButton(c); syncHash();
+  if (planResult(c) && state.mode === "plan") { renderNine(c); renderHess(c); }
+}
+let busy = false;
+function renderEvalButton(c) {
+  const b = document.getElementById("btn-eval");
+  if (busy) { b.textContent = t("plan.busy"); b.disabled = true; return; }
+  b.disabled = false;
+  const stale = isStale(c);
+  b.textContent = t(stale ? "plan.reeval" : "plan.eval");
+  b.classList.toggle("attn", stale);
+}
+function stat(k, v, s) { return `<div class="stat"><span class="k">${k}</span><span class="v">${v}</span><span class="s">${s || ""}</span></div>`; }
+function delta(post, pre) {           // 越小越好：下降为绿色
+  const d = post - pre;
+  if (Math.abs(d) < 0.05) return "";
+  return ` <span class="delta ${d < 0 ? "good" : "bad"}">${d < 0 ? "▼" : "▲"} ${Math.abs(d).toFixed(1)}</span>`;
+}
+const hv = d => isNum(d[0]) ? `${fmt(d[0])} / ${fmt(d[1])}` : t("res.unreach");
+function renderResults(c) {
+  const host = document.getElementById("plan-results"), res = planResult(c);
+  const p0 = c[state.model][c.fix].map(d => d.map(v => v === null ? NaN : v))[4];
+  host.classList.remove("stale");
+  if (!res) {
+    host.innerHTML = stat(t("res.preD0"), hv(p0), esc(t("res.preSub", { model: modelName(state.model), eye: eyeName(c.fix) }))) +
+      `<p class="hint">${t("res.hint")}</p>`;
+    return;
+  }
+  const stale = isStale(c);
+  const d0 = res.dev[c.fix][4];
+  const nanPre = ["R", "L"].reduce((a, f) => a + c[res.model][f].filter(d => d[0] === null).length, 0);
+  const nanPost = ["R", "L"].reduce((a, f) => a + res.dev[f].filter(d => !isNum(d[0])).length, 0);
+  const warns = [];
+  if (nanPost > nanPre) warns.push(t("warn.nan", { post: nanPost, pre: nanPre }));
+  host.innerHTML =
+    (stale ? `<div class="banner"><span>${esc(t("res.stale", { plan: planText(res.plan) }))}</span><button type="button" class="btn primary" id="btn-reeval">${t("res.staleBtn")}</button></div>` : "") +
+    stat(t("res.d0"), hv(d0), t("res.pre", { v: hv(p0) }) + (isNum(d0[0]) && isNum(p0[0]) ? delta(Math.abs(d0[0]), Math.abs(p0[0])) : "")) +
+    stat(t("res.t0"), isNum(d0[2]) ? `${fmt(d0[2])}°` : "–", isNum(p0[2]) ? t("res.pre", { v: fmt(p0[2]) + "°" }) : "") +
+    stat(t("res.nm"), String(res.plan.length), "") +
+    warns.map(w => `<p class="warn">⚠ ${esc(w)}</p>`).join("") +
+    `<p class="hint">${esc(t("res.meta", { model: modelIn(res.model), s: (res.ms / 1000).toFixed(1), plan: planText(res.plan) }))}</p>` +
+    (stale ? "" : `<div class="actions"><button type="button" class="btn sm" id="btn-json">${t("res.json")}</button>` +
+      `<button type="button" class="btn sm" id="btn-link">${t("res.link")}</button><span class="muted" id="link-msg" role="status"></span></div>`);
+  if (stale) {
+    host.classList.add("stale");
+    document.getElementById("btn-reeval").addEventListener("click", () => evaluate(c));
+  } else {
+    document.getElementById("btn-json").addEventListener("click", () => exportJSON(c, res, warns));
+    document.getElementById("btn-link").addEventListener("click", copyLink);
+  }
+}
+const r3 = v => isNum(v) ? Math.round(v * 1000) / 1000 : null;
+function resultRecord(c, res, warns) {   // 导出用的结果记录（与界面显示一致）
+  const devs = D => ({ R: D.R.map(d => d.map(r3)), L: D.L.map(d => d.map(r3)) });
+  return {
+    software: "StrabSim viewer", version: VERSION, data_built: DATA.generated, exported: new Date().toISOString(),
+    case: { id: c.id, class: c.cls, severity: c.sev, anatomy: c.anat, fixing_eye: c.fix, affected_eye: c.affected || null },
+    model: res.model,
+    plan: res.plan.map(([eye, muscle, procedure, dose]) => ({ eye, muscle, procedure, dose_mm: dose })),
+    primary_position: (d => ({ H: r3(d[0]), V: r3(d[1]), T: r3(d[2]) }))(res.dev[c.fix][4]),
+    warnings: warns,
+    gazes_deg: GAZE9,
+    deviation_pre: devs(c[res.model]), deviation_post: devs(res.dev),
+    conventions: "deviation_*[fixing eye][gaze] = [H, V, T]; H: + eso / - exo (prism dioptres); V: + right eye higher (prism dioptres); " +
+      "T: + excyclotorsion of the non-fixing eye (degrees); gazes_deg = [horizontal, vertical], + = patient's right / up; null = unreachable.",
+  };
+}
+function download(name, blob) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+}
+function exportJSON(c, res, warns) {
+  const s = JSON.stringify(resultRecord(c, res, warns), null, 2);
+  download(`StrabSim_${c.id}_${res.model}.json`, new Blob([s], { type: "application/json" }));
+}
+async function copyLink() {
+  syncHash();
+  const msg = document.getElementById("link-msg"), url = location.href;
+  try { await navigator.clipboard.writeText(url); msg.textContent = t("res.copied"); }
+  catch (e) { msg.textContent = t("res.copyFail") + " " + url; }
+}
+/* 网址：病例编号，评估后再带上模型与方案，例如 #C3-severe-A0&model=fitted&plan=R:LR:recess:6,R:MR:resect:5 */
+function caseHash(c) {
+  const res = planResult(c);
+  if (!res || !res.plan.length || isStale(c)) return c.id;
+  return `${c.id}&model=${res.model}&plan=` + res.plan.map(([s, m, op, d]) => [s, m, op].concat(d === null ? [] : [Number(d.toFixed(2))]).join(":")).join(",");
+}
+function syncHash() { if (!document.getElementById("view-cases").hidden) setHash(caseHash(currentCase())); }
+function parsePlan(str) {               // 只接受合法的眼、肌肉、术式；剂量截到允许范围
+  const out = [], seen = new Set();
+  (str || "").split(",").forEach(it => {
+    const [eye, mus, op, ds] = it.split(":");
+    if (!["R", "L"].includes(eye) || !L1.MUSCLES.includes(mus) || seen.has(eye + mus)) return;
+    const entry = (PL.bounds[mus] || []).find(x => x[0] === op);
+    if (!entry) return;
+    let d = null;
+    if (entry[1]) { d = Number(ds); if (!Number.isFinite(d)) return; d = Math.min(entry[1][1], Math.max(entry[1][0], d)); }
+    seen.add(eye + mus); out.push([eye, mus, op, d]);
+  });
+  return out;
+}
+
+/* 计算：优先放在后台线程（Web Worker），不可用时在主线程计算 */
+function packPatient(ref) {
+  const E = DATA.eyes;
+  return { GR: E[ref.R].G, SR: E[ref.R].S, GL: E[ref.L].G, SL: E[ref.L].S, GRn: E[ref.Rn].G, SRn: E[ref.Rn].S,
+           GLn: E[ref.Ln].G, SLn: E[ref.Ln].S, ratio: ref.ratio };
+}
+const GAZE9 = [];
+[25, 0, -25].forEach(v => [25, 0, -25].forEach(h => GAZE9.push([h, v])));
+function ring(r) {          // 与 viz.compute.hess_targets 相同：按 atan2(v, h) 排序
+  const g = [];
+  for (let v = -r; v <= r + 1e-9; v += 15) for (let h = -r; h <= r + 1e-9; h += 15) if (Math.max(Math.abs(h), Math.abs(v)) === r) g.push([h, v]);
+  return g.sort((a, b) => Math.atan2(a[1], a[0]) - Math.atan2(b[1], b[0]));
+}
+const HESS_T = { center: [[0, 0]], inner: ring(15), outer: ring(30) };
+const TARGETS = HESS_T.center.concat(HESS_T.inner, HESS_T.outer);
+function computePost(P, plan) {          // 在 worker 或主线程中运行（只依赖 L1）
+  const Q = L1.applyPlan(P, plan), RAD = Math.PI / 180;
+  const dev = { R: L1.deviations(Q, "R", GAZE9), L: L1.deviations(Q, "L", GAZE9) };
+  const hess = {};
+  ["R", "L"].forEach(side => {
+    const fix = side === "R" ? "L" : "R", sgn = side === "R" ? -1 : 1;
+    hess[side] = {};
+    ["center", "inner", "outer"].forEach(key => {
+      const tg = HESS_T[key], d = L1.deviations(Q, fix, tg);
+      hess[side][key] = tg.map((p, n) => [p[0] + sgn * Math.atan(d[n][0] / 100) / RAD, p[1] - sgn * Math.atan(d[n][1] / 100) / RAD]);
+    });
+  });
+  return { dev, hess };
+}
+let worker = null;
+try {
+  const src = document.getElementById("l1-src").textContent +
+    "\nvar GAZE9 = " + JSON.stringify(GAZE9) + ", HESS_T = " + JSON.stringify(HESS_T) + ";\n" + computePost.toString() +
+    "\nonmessage = function (e) { var t = Date.now(); var r = computePost(e.data.P, e.data.plan); r.ms = Date.now() - t; r.id = e.data.id; postMessage(r); };";
+  worker = new Worker(URL.createObjectURL(new Blob([src], { type: "text/javascript" })));
+} catch (e) { worker = null; }
+let pending = null;
+function evaluate(c) {
+  if (busy) return;
+  const plan = planList(c), model = state.model, id = `${c.id}|${model}|${Date.now()}`;
+  busy = true; renderEvalButton(c);
+  const done = r => {
+    busy = false;
+    results[`${c.id}|${model}`] = { dev: r.dev, hess: r.hess, plan, model, ms: r.ms };
+    state.mode = "plan";
+    const cur = currentCase();
+    renderEvalButton(cur);
+    if (cur.id === c.id) { renderResults(c); renderNine(c); renderHess(c); syncHash(); }
+  };
+  const P = packPatient(c.model[model]);
+  const local = () => setTimeout(() => {
+    try { const t0 = Date.now(); const r = computePost(P, plan); r.ms = Date.now() - t0; done(r); }
+    catch (err) { busy = false; renderEvalButton(currentCase()); console.error(err); }
+  }, 30);
+  if (worker) {
+    pending = id;
+    worker.onmessage = e => { if (e.data.id === pending) done(e.data); };
+    worker.onerror = () => { worker = null; local(); };
+    worker.postMessage({ P, plan, id });
+  } else local();
+}
+document.getElementById("btn-eval").addEventListener("click", () => evaluate(currentCase()));
+document.getElementById("btn-clear").addEventListener("click", () => {
+  const c = currentCase();
+  plans[c.id] = {}; delete results[`${c.id}|fitted`]; delete results[`${c.id}|true`];
+  state.mode = "case"; renderPlanTable(c); renderResults(c); renderNine(c); renderHess(c); syncHash();
+});
+/* 脚本接口（测试与批量截图用）：StrabViewer.evaluateNow([[眼, 肌肉, 术式, 剂量], ...], "fitted"|"true") 在主线程同步计算当前病例 */
+window.StrabViewer = {
+  evaluateNow(plan, model) {
+    const c = currentCase();
+    state.model = model || "fitted";
+    plans[c.id] = {};
+    plan.forEach(([s, m, op, d]) => { plans[c.id][s + m] = { op, dose: d }; });
+    const pl = planList(c), t0 = Date.now(), r = computePost(packPatient(c.model[state.model]), pl);
+    results[`${c.id}|${state.model}`] = { dev: r.dev, hess: r.hess, plan: pl, model: state.model, ms: Date.now() - t0 };
+    state.mode = "plan";
+    renderPlanTable(c); renderResults(c); renderNine(c); renderHess(c); syncHash();
+    const d0 = r.dev[c.fix][4];
+    return { H: d0[0], V: d0[1], T: d0[2], deviations: r.dev };
+  },
+  setLang(l) { setLang(l); },
+  figureSVG(kind) { return composeFigure(figureSpec(kind)).svg; },      // 测试用：返回导出图的 SVG 文本
+  record() { const c = currentCase(), res = planResult(c); if (!res) return null;
+    return resultRecord(c, res, []); },
+};
+
+/* ================= 九方位 ================= */
+function nineSVG(dev, vmax, comp, view, nanText) {
+  const W = 300, cell = 96, pad = 6;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${W}`, role: "img" });
+  for (let k = 0; k < 9; k++) {
+    const r = Math.floor(k / 3), cIdx = view === "patient" ? 2 - (k % 3) : (k % 3);
+    const x = pad + cIdx * (cell + 1), y = pad + r * (cell + 1);
+    const d = dev ? dev[k] : null;
+    const ok = d && isNum(d[0]);
+    const val = ok ? d[comp === "H" ? 0 : 1] : null;
+    const rgb = ok ? divColor(val / vmax) : null;
+    el("rect", { x, y, width: cell, height: cell, rx: 6, fill: ok ? `rgb(${rgb})` : "none",
+      stroke: ok ? "none" : "var(--line)", "stroke-dasharray": ok ? "" : "4 3" }, svg);
+    if (k === 4) el("rect", { x: x + 2, y: y + 2, width: cell - 4, height: cell - 4, rx: 5, fill: "none", stroke: ok ? textOn(rgb) : "var(--muted)", "stroke-opacity": 0.35, "stroke-width": 1 }, svg);
+    const ink = ok ? textOn(rgb) : "var(--muted)";
+    if (!ok) { txt(svg, x + cell / 2, y + cell / 2 + 5, dev ? nanText : t("nine.nomeas"), { "text-anchor": "middle", "font-size": 13, fill: ink }); continue; }
+    txt(svg, x + cell / 2, y + 40, `H ${fmt(d[0])}`, { "text-anchor": "middle", "font-size": 15, fill: ink, "font-weight": comp === "H" ? 700 : 400 });
+    txt(svg, x + cell / 2, y + 62, `V ${fmt(d[1])}`, { "text-anchor": "middle", "font-size": 15, fill: ink, "font-weight": comp === "V" ? 700 : 400 });
+    if (d.length > 2 && isNum(d[2])) txt(svg, x + cell / 2, y + 82, `T ${fmt(d[2])}°`, { "text-anchor": "middle", "font-size": 11, fill: ink, opacity: 0.85 });
+  }
+  return svg;
+}
+function renderNine(c) {
+  const fix = state.fix || c.fix, comp = state.color || (c.cls === "C4" ? "V" : "H");
+  const res = planResult(c), mode = res ? state.mode : "case", stale = isStale(c);
+  seg(document.getElementById("opt-mode"), [["case", t("nine.case")], ["plan", t("nine.plan")]], mode,
+    v => { if (v === "plan" && !planResult(c)) return; state.mode = v; renderNine(c); renderHess(c); }, "mode");
+  document.getElementById("mode-plan").disabled = !res;
+  document.getElementById("mode-plan").title = res ? "" : t("nine.planTitle");
+  seg(document.getElementById("opt-fix"), [["R", t("nine.fixR")], ["L", t("nine.fixL")]], fix, v => { state.fix = v; renderNine(c); }, "fix");
+  seg(document.getElementById("opt-color"), [["H", t("nine.colH")], ["V", t("nine.colV")]], comp, v => { state.color = v; renderNine(c); }, "col");
+  seg(document.getElementById("opt-view"), [["patient", t("nine.patient")], ["examiner", t("nine.examiner")]], state.view, v => { state.view = v; renderNine(c); renderHess(c); }, "view");
+  const U = t("nine.unreach");
+  const panels = mode === "plan"
+    ? [[t("nine.pre", { model: modelIn(res.model) }), c[res.model][fix], U],
+       [stale ? t("nine.postStale") : t("nine.post", { model: modelIn(res.model) }), res.dev[fix], U]]
+    : [[t("nine.meas"), fix === c.fix ? c.measured : null, t("nine.nomeas")], [t("nine.true"), c.true[fix], U], [t("nine.fit"), c.fitted[fix], U]];
+  const ci = comp === "H" ? 0 : 1;
+  let vmax = 5;
+  panels.forEach(([, d]) => (d || []).forEach(r => { if (isNum(r[ci])) vmax = Math.max(vmax, Math.abs(r[ci])); }));
+  const host = document.getElementById("ninegrid");
+  host.innerHTML = "";
+  host.classList.toggle("two", mode === "plan");
+  panels.forEach(([lab, d, nanText]) => {
+    const box = document.createElement("div"); box.className = "ng";
+    const h = document.createElement("h3"); h.textContent = lab; box.appendChild(h);
+    const sv = nineSVG(d, vmax, comp, state.view, nanText);
+    sv.setAttribute("aria-label", `${t("nine.h")}: ${lab}`);
+    box.appendChild(sv);
+    host.appendChild(box);
+  });
+  document.getElementById("ng-note").textContent =
+    t("nine.note", { eye: eyeName(fix), Eye: cap(eyeName(fix)), view: t(state.view === "patient" ? "nine.vPatient" : "nine.vExaminer"), comp, vmax: vmax.toFixed(0) }) +
+    (mode === "case" && fix !== c.fix ? t("nine.measOnly") : "") +
+    (mode === "plan" ? t("nine.planNote", { plan: planText(res.plan) }) : "");
+}
+
+/* ================= Hess ================= */
+function hessLayers(c) {
+  const res = planResult(c);
+  if (res && state.mode === "plan")
+    return [{ key: "pre", label: t("hess.pre", { model: modelIn(res.model) }), data: c.hess[res.model], col: CAT[0], dash: "", lw: 2.2, r: 3.6 },
+            { key: "post", label: t("hess.post"), data: res.hess, col: CAT[1], dash: "5 3", lw: 1.6, r: 2.6 }];
+  return [{ key: "true", label: t("hess.true"), data: c.hess.true, col: CAT[0], dash: "", lw: 2.2, r: 3.6 },
+          { key: "fitted", label: t("hess.fit"), data: c.hess.fitted, col: CAT[1], dash: "5 3", lw: 1.6, r: 2.6 }];
+}
+function hessLimit(layers) {
+  let m = 0;
+  layers.forEach(L => ["R", "L"].forEach(s => ["center", "inner", "outer"].forEach(key =>
+    L.data[s][key].forEach(p => { if (isNum(p[0])) m = Math.max(m, Math.abs(p[0]), Math.abs(p[1])); }))));
+  return Math.max(40, Math.ceil((m + 3) / 5) * 5);
+}
+function hessSVG(layers, side, lim) {
+  const S = 340, m = 34, top = 50, plot = S - 2 * m, sx = state.view === "patient" ? 1 : -1;
+  const X = h => m + (sx * h + lim) / (2 * lim) * plot, Y = v => top + (lim - v) / (2 * lim) * plot;
+  const svg = el("svg", { viewBox: `0 0 ${S} ${top + plot + 44}`, role: "img", style: "color: var(--fg)" });
+  el("rect", { x: m, y: top, width: plot, height: plot, fill: "var(--surface-2)", stroke: "var(--line)" }, svg);
+  for (let g = -Math.floor(lim / 10) * 10; g <= lim + 1e-9; g += 10) {
+    el("line", { x1: X(g), x2: X(g), y1: Y(-lim), y2: Y(lim), stroke: g === 0 ? "var(--muted)" : "var(--grid)", "stroke-width": g === 0 ? 0.8 : 0.6 }, svg);
+    el("line", { y1: Y(g), y2: Y(g), x1: X(-lim), x2: X(lim), stroke: g === 0 ? "var(--muted)" : "var(--grid)", "stroke-width": g === 0 ? 0.8 : 0.6 }, svg);
+    if (g % 20 === 0) {
+      txt(svg, X(g), top + plot + 14, String(g).replace("-", "−"), { "text-anchor": "middle", "font-size": 10, fill: "var(--muted)" });
+      txt(svg, m - 6, Y(g) + 3, String(g).replace("-", "−"), { "text-anchor": "end", "font-size": 10, fill: "var(--muted)" });
+    }
+  }
+  TARGETS.forEach(([h, v]) => {
+    el("path", { d: `M${X(h) - 4} ${Y(v)}h8M${X(h)} ${Y(v) - 4}v8`, stroke: "var(--muted)", "stroke-width": 1, opacity: 0.6 }, svg);
+  });
+  const notes = [];
+  layers.forEach(L => {
+    if (state.hidden[L.key]) return;
+    const f = L.data[side];
+    const n = ["center", "inner", "outer"].reduce((a, key) => a + f[key].filter(p => !isNum(p[0])).length, 0);
+    if (n) notes.push(t("hess.miss", { label: L.label, n }));
+    ["inner", "outer"].forEach(key => {
+      const pts = f[key].concat([f[key][0]]);
+      let d = "", pen = false;
+      pts.forEach(p => { if (!isNum(p[0])) { pen = false; return; } d += (pen ? "L" : "M") + X(p[0]).toFixed(1) + " " + Y(p[1]).toFixed(1); pen = true; });
+      el("path", { d, fill: "none", stroke: L.col, "stroke-width": L.lw, "stroke-dasharray": L.dash, "stroke-linejoin": "round" }, svg);
+      f[key].forEach(p => { if (isNum(p[0])) el("circle", { cx: X(p[0]), cy: Y(p[1]), r: L.r, fill: L.col }, svg); });
+    });
+    const p0 = f.center[0];
+    if (isNum(p0[0])) el("circle", { cx: X(p0[0]), cy: Y(p0[1]), r: L.r + 1.2, fill: "none", stroke: L.col, "stroke-width": 1.6 }, svg);
+  });
+  const other = side === "R" ? "L" : "R", ttl = t("hess.title", { eye: eyeName(side), Eye: cap(eyeName(side)), other: eyeName(other) });
+  svg.setAttribute("aria-label", `${t("hess.h")}: ${ttl}`);
+  txt(svg, m, 18, ttl, { "font-size": 13, "font-weight": 600 });
+  if (notes.length) txt(svg, m, 36, notes.join(LANG === "en" ? "; " : "；"), { "font-size": 10.5, fill: "var(--muted)" });
+  txt(svg, S / 2, top + plot + 34, t(state.view === "patient" ? "hess.axP" : "hess.axE"), { "text-anchor": "middle", "font-size": 10, fill: "var(--muted)" });
+  return svg;
+}
+function renderHess(c) {
+  const layers = hessLayers(c), lim = hessLimit(layers);
+  const host = document.getElementById("hessgrid");
+  host.innerHTML = "";
+  (state.view === "patient" ? ["L", "R"] : ["R", "L"]).forEach(s => { const d = document.createElement("div"); d.appendChild(hessSVG(layers, s, lim)); host.appendChild(d); });
+  const lg = document.getElementById("hess-legend");
+  lg.innerHTML = "";
+  layers.forEach(L => {
+    const b = document.createElement("button");
+    b.type = "button"; b.id = `hess-${L.key}`;
+    b.setAttribute("aria-pressed", String(!state.hidden[L.key]));
+    b.innerHTML = `<i style="border-top:2px ${L.dash ? "dashed" : "solid"} ${L.col}"></i>${esc(L.label)}`;
+    b.title = t("hess.toggle");
+    b.addEventListener("click", () => { state.hidden[L.key] = !state.hidden[L.key]; renderHess(c); });
+    lg.appendChild(b);
+  });
+  const res = planResult(c), plan = res && state.mode === "plan";
+  document.getElementById("hess-note").textContent = t("hess.base") +
+    (plan ? t("hess.planNote", { model: modelIn(res.model) }) + (isStale(c) ? t("hess.staleNote") : "") : t("hess.caseNote"));
+}
+
+/* ================= 病例页 ================= */
+function renderCase() {
+  renderPickers();
+  const c = currentCase();
+  state.cls = c.cls; state.sev = c.sev; state.anat = c.anat;
+  document.getElementById("anat-hint").textContent = t("anat.count", { n: DATA.cases.filter(x => x.cls === c.cls && x.sev === c.sev).length });
+  renderInfo(c); renderPlanTable(c); renderResults(c); renderNine(c); renderHess(c);
+  syncHash();                                  // 只在病例页可见时把病例（和方案）写进网址
+}
+let lastHash = "";                       // 页面自己写入的网址（replaceState 不触发 hashchange，此处仅作防护）
+function setHash(h) {
+  lastHash = h;
+  try { history.replaceState(null, "", "#" + h); } catch (e) { /* file:// 下可能不允许 */ }
+}
+
+/* ================= 说明页 ================= */
+function renderAbout() {
+  document.getElementById("about-chips").innerHTML = [t("chip.cases", { n: DATA.cases.length }), t("chip.design"), t("chip.offline")]
+    .map(s => `<span>${esc(s)}</span>`).join("");
+  const head = `<thead><tr><th>${t("cls.h.cls")}</th><th style="text-align:left">${t("cls.h.name")}</th><th style="text-align:left">${t("cls.h.path")}</th><th>${t("cls.h.sev")}</th><th>${t("cls.h.n")}</th></tr></thead>`;
+  const body = classes.map(k => `<tr><td><span class="chip">${k}</span></td><td style="text-align:left;white-space:nowrap">${esc(t(k))}</td><td style="text-align:left">${esc(t(k + ".path"))}</td>
+    <td style="white-space:nowrap">${SEV.map(s => esc(sevText(k, s))).join(" / ")}</td><td>${DATA.cases.filter(c => c.cls === k).length}</td></tr>`).join("");
+  document.getElementById("about-classes").innerHTML = head + `<tbody>${body}</tbody>`;
+}
+document.getElementById("about-go").addEventListener("click", () => showView("cases"));
+
+/* ================= 几何 ================= */
+const G = DATA.geometry;
+// 第 6 项为 true 时横轴镜像：正面观从前方看右眼，颞侧在观察者左侧，所以横轴正向为鼻侧
+const PLANES = [["geo.top", 2, 0, "geo.temporal", "geo.ant", false], ["geo.side", 0, 1, "geo.ant", "geo.sup", false], ["geo.front", 2, 1, "geo.nasal", "geo.sup", true]];
+const geoBounds = PLANES.map(([, i, j]) => {
+  let b = [Infinity, -Infinity, Infinity, -Infinity];
+  Object.values(G.states).forEach(st => G.muscles.forEach(m => st[m].p.forEach(p => {
+    b = [Math.min(b[0], p[i]), Math.max(b[1], p[i]), Math.min(b[2], p[j]), Math.max(b[3], p[j])];
+  })));
+  return [b[0] - 5, b[1] + 5, b[2] - 5, b[3] + 5];
+});
+function geoSVG(k, st, ghost) {
+  const [, i, j, , , mirror] = PLANES[k], [x0, x1, y0, y1] = geoBounds[k];
+  const W = 320, s = (W - 40) / Math.max(x1 - x0, y1 - y0);
+  const H = (y1 - y0) * s + 40;
+  const X = v => 30 + (mirror ? x1 - v : v - x0) * s, Y = v => 10 + (y1 - v) * s;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", style: "color: var(--fg)" });
+  el("circle", { cx: X(0), cy: Y(0), r: G.radius * s, fill: "var(--surface-2)", stroke: "var(--muted)", "stroke-width": 0.8 }, svg);
+  const poly = pts => pts.map((p, n) => (n ? "L" : "M") + X(p[i]).toFixed(1) + " " + Y(p[j]).toFixed(1)).join("");
+  el("path", { d: poly(st._limbus), fill: "none", stroke: "var(--muted)", "stroke-width": 1 }, svg);
+  el("path", { d: poly(st._gaze), stroke: "var(--fg)", "stroke-width": 1.4 }, svg);
+  if (ghost) G.muscles.forEach(m => el("path", { d: poly(ghost[m].p), fill: "none", stroke: "var(--muted)", "stroke-width": 1, "stroke-dasharray": "3 2" }, svg));
+  G.muscles.forEach(m => {
+    const col = G.colors[m], d = st[m];
+    el("path", { d: poly(d.p), fill: "none", stroke: col, "stroke-width": 2, "stroke-linecap": "round", "stroke-linejoin": "round" }, svg);
+    el("circle", { cx: X(d.pu[i]), cy: Y(d.pu[j]), r: 3.4, fill: col, stroke: "var(--surface)", "stroke-width": 1 }, svg);
+    el("rect", { x: X(d.in[i]) - 3.2, y: Y(d.in[j]) - 3.2, width: 6.4, height: 6.4, fill: col, stroke: "var(--surface)", "stroke-width": 1 }, svg);
+    const q = [d.pu[i], d.pu[j]], n = Math.hypot(q[0], q[1]) || 1;
+    txt(svg, X(q[0] + q[0] / n * 4.5), Y(q[1] + q[1] / n * 4.5) + 3.5, m, { "text-anchor": "middle", "font-size": 10, fill: "var(--fg)" });
+  });
+  return svg;
+}
+function renderGeometry() {
+  const hi = Number(document.getElementById("geo-h").value), vi = Number(document.getElementById("geo-v").value);
+  const h = G.grid[hi], v = G.grid[vi];
+  document.getElementById("geo-h-out").textContent = (h > 0 ? "+" : "") + String(h).replace("-", "−") + "°";
+  document.getElementById("geo-v-out").textContent = (v > 0 ? "+" : "") + String(v).replace("-", "−") + "°";
+  const st = G.states[`${h},${v}`], ghost = (h || v) ? G.states["0,0"] : null;
+  const host = document.getElementById("geo");
+  host.innerHTML = "";
+  PLANES.forEach(([name, , , xl, yl], k) => {
+    const d = document.createElement("div"); d.className = "ng";
+    const h3 = document.createElement("h3"); h3.textContent = t(name); d.appendChild(h3);
+    const tg = document.createElement("div"); tg.className = "tag"; tg.textContent = t("geo.axes", { x: t(xl), y: t(yl) }); d.appendChild(tg);
+    const sv = geoSVG(k, st, ghost); sv.setAttribute("aria-label", `${t("geo.h")}: ${t(name)}`);
+    d.appendChild(sv); host.appendChild(d);
+  });
+  document.getElementById("geo-legend").innerHTML = G.muscles.map((m, n) => `<span><i style="border-top-color:${G.colors[m]}"></i>${m} <span class="muted">&nbsp;${G.pulley_k[n] ? `k = ${G.pulley_k[n]}` : t("geo.fixed")}</span></span>`).join("");
+}
+["geo-h", "geo-v"].forEach(id => document.getElementById(id).addEventListener("input", renderGeometry));
+
+/* ================= 剂量-效应 ================= */
+function doseSVG(pn) {
+  const W = 380, H = 280, ml = 46, mr = 112, mt = 14, mb = 36;
+  let ys = [], xmax = 0;
+  pn.curves.forEach(c => { c.y.forEach(v => { if (v !== null) ys.push(v); }); xmax = Math.max(xmax, ...c.dose); });
+  if (pn.ref !== null) ys.push(pn.ref);
+  ys.push(0);
+  const step = v => v > 40 ? 10 : 5;
+  let y0 = Math.min(...ys), y1 = Math.max(...ys), st = step(y1 - y0);
+  y0 = Math.floor(y0 / st) * st; y1 = Math.ceil(y1 / st) * st;
+  xmax = Math.ceil(xmax) + 1;
+  const X = v => ml + v / xmax * (W - ml - mr), Y = v => mt + (y1 - v) / (y1 - y0) * (H - mt - mb);
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", style: "color: var(--fg)" });
+  for (let g = y0; g <= y1 + 1e-9; g += st) {
+    el("line", { x1: ml, x2: W - mr, y1: Y(g), y2: Y(g), stroke: g === 0 ? "var(--muted)" : "var(--grid)", "stroke-width": g === 0 ? 0.8 : 0.6 }, svg);
+    txt(svg, ml - 6, Y(g) + 3.5, String(g).replace("-", "−"), { "text-anchor": "end", "font-size": 10, fill: "var(--muted)" });
+  }
+  for (let g = 0; g <= xmax; g += 2) txt(svg, X(g), H - mb + 14, String(g), { "text-anchor": "middle", "font-size": 10, fill: "var(--muted)" });
+  txt(svg, (ml + W - mr) / 2, H - 6, t("dose.x"), { "text-anchor": "middle", "font-size": 10.5, fill: "var(--muted)" });
+  if (pn.ref !== null) {
+    el("line", { x1: ml, x2: W - mr, y1: Y(pn.ref), y2: Y(pn.ref), stroke: "var(--muted)", "stroke-dasharray": "3 3", "stroke-width": 0.8 }, svg);
+    txt(svg, ml + 4, Y(pn.ref) - 4, t("dose.full"), { "font-size": 10, fill: "var(--muted)" });
+  }
+  const ends = [];
+  pn.curves.forEach((c, n) => {
+    const col = CAT[n], label = dataText(c.label);
+    let d = "", pen = false;
+    c.dose.forEach((x, q) => { const y = c.y[q]; if (y === null) { pen = false; return; } d += (pen ? "L" : "M") + X(x).toFixed(1) + " " + Y(y).toFixed(1); pen = true; });
+    el("path", { d, fill: "none", stroke: col, "stroke-width": 2, "stroke-linejoin": "round" }, svg);
+    const q = c.y.length - 1;
+    el("circle", { cx: X(c.dose[q]), cy: Y(c.y[q]), r: 3.2, fill: col }, svg);
+    ends.push({ y: Y(c.y[q]), label, col });
+    c.dose.forEach((x, k) => {
+      const hit = el("circle", { cx: X(x), cy: Y(c.y[k]), r: 6, fill: "transparent" }, svg);
+      el("title", {}, hit).textContent = t("dose.tip", { label, x: x.toFixed(1), y: fmtPlain(c.y[k], 1) });
+    });
+  });
+  ends.sort((a, b) => a.y - b.y);
+  for (let k = 1; k < ends.length; k++) if (ends[k].y - ends[k - 1].y < 13) ends[k].y = ends[k - 1].y + 13;
+  ends.forEach(e => txt(svg, W - mr + 8, e.y + 3.5, e.label, { "font-size": 10, fill: e.col, "font-weight": 600 }));
+  return svg;
+}
+function renderDose() {
+  const host = document.getElementById("dose");
+  host.innerHTML = "";
+  DATA.dose.forEach(pn => {
+    const d = document.createElement("div"); d.className = "ng";
+    const h = document.createElement("h3"); h.textContent = dataText(pn.title); d.appendChild(h);
+    const s = document.createElement("div"); s.className = "tag"; s.textContent = dataText(pn.ylabel); d.appendChild(s);
+    const sv = doseSVG(pn); sv.setAttribute("aria-label", `${t("dose.h")}: ${dataText(pn.title)}`);
+    d.appendChild(sv); host.appendChild(d);
+  });
+}
+
+/* ================= 导出图（SVG / PNG） =================
+   把一组小图拼成一张独立的 SVG：CSS 变量换成浅色配色的实际颜色，加标题、图例与说明行，便于单独保存使用。 */
+const LIGHT = { bg: "#ffffff", surface: "#ffffff", "surface-2": "#f7f9fb", fg: "#16202b", muted: "#5c6672", line: "#d5dae1", grid: "#eaedf1" };
+const FONT = "system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans SC', sans-serif";
+const textW = (s, px) => [...s].reduce((a, ch) => a + (ch.codePointAt(0) > 0x2e80 ? 1.0 : 0.56) * px, 0);
+function wrapText(s, px, maxW) {        // 按估计字宽断行，尽量在空格或标点处断开
+  const lines = [];
+  let cur = "";
+  for (const ch of s) {
+    if (textW(cur + ch, px) > maxW && cur) {
+      const cut = Math.max(cur.lastIndexOf(" "), cur.lastIndexOf("，"), cur.lastIndexOf(","), cur.lastIndexOf("·"));
+      if (cut > cur.length * 0.5) { lines.push(cur.slice(0, cut + 1).trim()); cur = cur.slice(cut + 1); }
+      else { lines.push(cur); cur = ""; }
+    }
+    cur += ch;
+  }
+  if (cur.trim()) lines.push(cur.trim());
+  return lines;
+}
+function figureSpec(kind) {
+  const c = currentCase(), view = t(state.view === "patient" ? "nine.patient" : "nine.examiner");
+  const res = planResult(c), mode = res ? state.mode : "case";
+  const planCap = mode === "plan" ? " · " + t("nine.planNote", { plan: planText(res.plan) }).trim() : "";
+  if (kind === "nine") {
+    const fix = state.fix || c.fix;
+    return { host: "ninegrid", title: t("nine.h"), name: `${c.id}_ninegaze_${mode}`,
+      caption: t("fig.cap.nine", { id: c.id, eye: eyeName(fix), Eye: cap(eyeName(fix)), view, comp: state.color || (c.cls === "C4" ? "V" : "H") }) + planCap };
+  }
+  if (kind === "hess")
+    return { host: "hessgrid", title: t("hess.h"), name: `${c.id}_hess_${mode}`, caption: t("fig.cap.hess", { id: c.id, view }) + planCap,
+      legend: hessLayers(c).filter(L => !state.hidden[L.key]).map(L => ({ col: L.col, dash: L.dash, label: L.label })) };
+  if (kind === "geo") {
+    const h = G.grid[Number(document.getElementById("geo-h").value)], v = G.grid[Number(document.getElementById("geo-v").value)];
+    return { host: "geo", title: t("geo.h"), name: `geometry_h${h}_v${v}`, caption: t("fig.cap.geo", { h, v }),
+      legend: G.muscles.map(m => ({ col: G.colors[m], dash: "", label: m })) };
+  }
+  return { host: "dose", title: t("dose.h"), name: "dose_response", caption: "" };
+}
+function composeFigure(spec) {
+  const rv = s => s.replace(/var\(--([\w-]+)\)/g, (_, n) => LIGHT[n] || "#000000");
+  const items = [...document.getElementById(spec.host).children].map(ch => ({
+    h: (ch.querySelector("h3") || {}).textContent || "", sub: (ch.querySelector(".tag") || {}).textContent || "", svg: ch.querySelector("svg") })).filter(x => x.svg);
+  const PW = 320, GAP = 20, PAD = 20, n = items.length;
+  const W = PAD * 2 + n * PW + (n - 1) * GAP;
+  const headH = (items.some(x => x.h) ? 20 : 0) + (items.some(x => x.sub) ? 15 : 0), titleH = items.some(x => x.h) ? 30 : 14;
+  const dims = items.map(x => { const vb = x.svg.viewBox.baseVal; return vb.height * PW / vb.width; });
+  const bodyH = Math.max(...dims);
+  const legend = spec.legend || [];
+  const legRows = [];                                   // 图例按宽度换行
+  let row = [], rx = 0;
+  legend.forEach(L => { const w = 28 + textW(L.label, 11) + 18; if (rx + w > W - 2 * PAD && row.length) { legRows.push(row); row = []; rx = 0; } row.push(L); rx += w; });
+  if (row.length) legRows.push(row);
+  const capLines = spec.caption ? wrapText(spec.caption, 10.5, W - 2 * PAD) : [];
+  const H = PAD + titleH + headH + bodyH + (legRows.length ? 10 + legRows.length * 18 : 0) + (capLines.length ? 8 + capLines.length * 15 : 0) + PAD;
+  const out = el("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, "font-family": FONT, style: `color:${LIGHT.fg}` });
+  el("rect", { x: 0, y: 0, width: W, height: H, fill: LIGHT.surface }, out);
+  txt(out, PAD, PAD + 16, spec.title, { "font-size": 15, "font-weight": 600, fill: LIGHT.fg });
+  items.forEach((x, k) => {
+    const x0 = PAD + k * (PW + GAP), y0 = PAD + titleH;
+    if (x.h) txt(out, x0, y0 + 13, x.h, { "font-size": 12, "font-weight": 600, fill: LIGHT.muted });
+    if (x.sub) txt(out, x0, y0 + 28, x.sub, { "font-size": 10, fill: LIGHT.muted });
+    const s = x.svg.cloneNode(true);
+    s.setAttribute("x", x0); s.setAttribute("y", y0 + headH); s.setAttribute("width", PW); s.setAttribute("height", dims[k].toFixed(1));
+    s.querySelectorAll("title").forEach(e => e.remove());
+    out.appendChild(s);
+  });
+  let y = PAD + titleH + headH + bodyH + 10;
+  legRows.forEach(r => {
+    let x = PAD; y += 18;
+    r.forEach(L => {
+      el("line", { x1: x, x2: x + 22, y1: y - 4, y2: y - 4, stroke: L.col, "stroke-width": 2.2, "stroke-dasharray": L.dash || "none" }, out);
+      txt(out, x + 28, y, L.label, { "font-size": 11, fill: LIGHT.fg });
+      x += 28 + textW(L.label, 11) + 18;
+    });
+  });
+  if (capLines.length) y += 8;
+  capLines.forEach(s => { y += 15; txt(out, PAD, y - 3, s, { "font-size": 10.5, fill: LIGHT.muted }); });
+  [out, ...out.querySelectorAll("*")].forEach(e => [...e.attributes].forEach(a => { if (a.value.includes("var(--")) e.setAttribute(a.name, rv(a.value)); }));
+  const svg = '<?xml version="1.0" encoding="UTF-8"?>\n' + new XMLSerializer().serializeToString(out);
+  return { svg, W, H };
+}
+function exportFigure(kind, fmt) {
+  const spec = figureSpec(kind), f = composeFigure(spec), name = `StrabSim_${spec.name}`;
+  if (fmt === "svg") { download(name + ".svg", new Blob([f.svg], { type: "image/svg+xml" })); return; }
+  const url = URL.createObjectURL(new Blob([f.svg], { type: "image/svg+xml" })), img = new Image();
+  img.onload = () => {
+    const k = 3, cv = document.createElement("canvas");
+    cv.width = Math.round(f.W * k); cv.height = Math.round(f.H * k);
+    const ctx = cv.getContext("2d"); ctx.scale(k, k); ctx.drawImage(img, 0, 0, f.W, f.H);
+    URL.revokeObjectURL(url);
+    cv.toBlob(b => { if (b) download(name + ".png", b); }, "image/png");
+  };
+  img.onerror = () => URL.revokeObjectURL(url);
+  img.src = url;
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest(".figdl button");
+  if (b) exportFigure(b.parentElement.dataset.fig, b.dataset.fmt);
+});
+
+/* ================= 标签页与语言 ================= */
+const VIEWS = ["about", "cases", "geometry", "dose"];
+let drawn = {}, curView = "about";
+function showView(v) {
+  curView = v;
+  VIEWS.forEach(k => {
+    document.getElementById("view-" + k).hidden = k !== v;
+    document.getElementById("tab-" + k).setAttribute("aria-pressed", String(k === v));
+  });
+  if (v === "geometry" && !drawn.geo) { renderGeometry(); drawn.geo = 1; }
+  if (v === "dose" && !drawn.dose) { renderDose(); drawn.dose = 1; }
+  setHash(v === "cases" ? caseHash(currentCase()) : v);       // 网址后缀与当前页面一致，可收藏、刷新
+}
+VIEWS.forEach(k => document.getElementById("tab-" + k).addEventListener("click", () => showView(k)));
+function setLang(l) {
+  if (!I18N[l]) return;
+  LANG = l;
+  store.set("strab-lang", l);
+  applyStatic(); renderAbout(); renderCase();
+  if (drawn.geo) renderGeometry();
+  if (drawn.dose) renderDose();
+}
+
+/* ================= 启动 ================= */
+// 语言：上次的选择，否则默认英文
+const savedLang = store.get("strab-lang");
+LANG = savedLang && I18N[savedLang] ? savedLang : "en";   // 默认英文；用户切换后记住选择
+// 缺省打开“说明”；网址带 #geometry 等页面名时打开该页，带病例编号（如 #C3-severe-A0）时打开病例页，
+// 再带 &model=…&plan=… 时自动重现并评估该方案
+const [hashId, ...hashRest] = location.hash.slice(1).split("&");
+const hashQ = new URLSearchParams(hashRest.join("&"));
+const hm = /^(C\d)-(mild|moderate|severe)-A(\d+)$/.exec(hashId);
+const startView = VIEWS.includes(hashId) ? hashId : (hm ? "cases" : "about");
+const hashCase = hm && byId[hashId];
+if (hashCase) { state.cls = hm[1]; state.sev = hm[2]; state.anat = Number(hm[3]); }
+else if (!byId["C2-severe-A0"]) { const c0 = DATA.cases[0]; state.cls = c0.cls; state.sev = c0.sev; state.anat = c0.anat; }
+if (hashCase && hashQ.get("model") === "true") state.model = "true";
+applyStatic();
+renderAbout();
+renderCase();
+showView(startView);
+window.addEventListener("hashchange", () => {     // 地址栏或链接改变了网址：按新网址重新载入状态
+  if (location.hash.slice(1) === lastHash) return;
+  location.reload();
+});
+if (hashCase) {
+  const pl = parsePlan(hashQ.get("plan"));
+  if (pl.length) {
+    const c = currentCase();
+    plans[c.id] = {};
+    pl.forEach(([s, mu, op, d]) => { plans[c.id][s + mu] = { op, dose: d }; });
+    renderPlanTable(c);
+    evaluate(c);
+  }
+}
+})();
+</script>
+</body>
+</html>

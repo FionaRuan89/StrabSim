@@ -1,0 +1,10 @@
+# Versions used to produce the stored results (Python 3.13.5).
+# Byte-identical regeneration of the benchmark depends on scipy.stats.qmc (Latin hypercube) and numpy's random generator.
+numpy==2.4.4
+scipy==1.17.1
+numba==0.65.1
+cma==4.6.0
+PyYAML==6.0.3
+pandas==3.0.2
+openpyxl==3.1.5
+pytest==9.0.3

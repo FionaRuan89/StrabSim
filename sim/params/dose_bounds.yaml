@@ -1,0 +1,21 @@
+# 术式剂量边界（单条肌肉，mm）。
+# 每条肌肉的可选术式；不列出的术式不可选（垂直直肌截除/折叠已去掉：解向量 20 维）。
+# dose: [下界, 上界]；null = 无剂量术式。status: cited = 有文献数值，tentative = 模型设定。
+MR:
+  recess: {dose: [3.0, 8.5], status: tentative_lower, source: "下界暂定；上界 Talebnejad 2020"}
+  resect: {dose: [3.0, 8.5], status: cited, source: "PEDIG 2019 表 3；Talebnejad 2020"}
+LR:
+  recess: {dose: [4.0, 12.5], status: cited, source: "PEDIG 2019 表 3；Talebnejad 2020"}
+  resect: {dose: [3.0, 10.5], status: tentative_lower, source: "下界暂定；上界 Talebnejad 2020"}
+SR:
+  recess: {dose: [2.0, 6.0], status: tentative, source: "Struck 2010（均值 4.3）、Chaudhuri 2015（3.0±0.8）"}
+IR:
+  recess: {dose: [2.0, 6.0], status: tentative, source: "同上"}
+IO:
+  recess: {dose: [8.0, 14.0], status: cited, source: "Parks 1972 / Apt & Call 1978（经 Stager 2001 转述，最大量 14 mm）；Sokeer 2023 的 8/10/14 mm 分级（落点属前转位区）"}
+  remove: {dose: null, status: cited, source: "Elhusseiny 2020（部分切除）"}
+SO:
+  resect: {dose: [4.0, 14.0], status: cited, source: "Komori 2016（折叠 4–14 mm）"}
+  remove: {dose: null, status: cited, source: "Sun 2021（断腱/鞘内切除）"}
+# 旋转偏斜成功阈值（°）：Bata 2017 Am J Ophthalmol（±5°）
+theta_T_deg: 5.0
