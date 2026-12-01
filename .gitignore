@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+# Third-party patient data: not redistributable, obtain from the providers (see data/README.md)
+data/raw/
+# Patient-level predictions derived from the third-party data
+validation/
