@@ -242,5 +242,143 @@ def analyze():
     print("\n".join(lines))
 
 
+# ---------------- 分半重标定（事后分析，补充材料） ----------------
+KGRID = np.round(np.arange(0.20, 1.2001, 0.025), 3)
+SPLIT_SEED = 20261129
+
+
+def _run_kappa(kappa):
+    c = load_cohort()
+    eye = load_eye()
+    out = []
+    for r in c.itertuples():
+        if r.proc == "BLR":
+            out.append(np.nan)
+            continue
+        plan = [(sd, m, op, d * kappa if op == "resect" else d) for sd, m, op, d in plan_of(r)]
+        out.append(safe(predict_one, eye, r.H_pre, plan, fix_eye(r)))
+    return kappa, out
+
+
+def kgrid():
+    from multiprocessing import Pool
+    c = load_cohort()[["PtID", "proc"]].copy()
+    with Pool(int(__import__("os").environ.get("NCPUS", 4))) as pool:
+        for k, pred in pool.imap_unordered(_run_kappa, KGRID):
+            c[f"k{k:.3f}"] = pred
+    c.to_csv(OUT / "kappa_grid.csv", index=False)
+    print("写入 kappa_grid.csv；NaN 数", int(c.filter(like="k0").isna().sum().sum() + c.filter(like="k1").isna().sum().sum()
+                                           - len(KGRID) * (c.proc == "BLR").sum()))
+
+
+def split_masks(c, seed):
+    rng = np.random.default_rng(seed)
+    train = np.zeros(len(c), bool)
+    for g in ("BLR", "RR_OD", "RR_OS"):
+        idx = np.flatnonzero(c.proc.to_numpy() == g)
+        idx = rng.permutation(idx)
+        train[idx[: len(idx) // 2]] = True
+    return train
+
+
+def model_pred(c, kg, kappa):
+    p = c.pred_L1.to_numpy().copy()
+    rr = (c.proc != "BLR").to_numpy()
+    p[rr] = kg[f"k{kappa:.3f}"].to_numpy()[rr]
+    return p
+
+
+def fit_split(c, kg, train, visit="Follow-Up-06mos"):
+    y = c[f"obs_{visit}"].to_numpy()
+    ok = train & np.isfinite(y)
+    best = None
+    for k in KGRID:
+        p = model_pred(c, kg, k)
+        delta = np.mean(y[ok] - p[ok])
+        sse = np.sum((y[ok] - p[ok] - delta) ** 2)
+        if best is None or sse < best[0]:
+            best = (sse, k)
+    return best[1]
+
+
+def split_eval(c, kg, seed, kappa=None, report=None):
+    train = split_masks(c, seed)
+    kappa = fit_split(c, kg, train) if kappa is None else kappa
+    pm = model_pred(c, kg, kappa)
+    res = {}
+    X = np.column_stack([np.ones(len(c)), c.H_pre, c.LatRectRecRight + c.LatRectRecLeft,
+                         c.MedRectResRight + c.MedRectResLeft])
+    for v in VISITS:
+        y = c[f"obs_{v}"].to_numpy()
+        tr, te = train & np.isfinite(y), ~train & np.isfinite(y)
+        delta = np.mean(y[tr] - pm[tr])
+        preds = {"新模型": pm + delta, "冻结 L1": c.pred_L1.to_numpy(), "剂量表": c.pred_table.to_numpy(),
+                 "常数": np.full(len(c), y[tr].mean()),
+                 "线性回归": X @ np.linalg.lstsq(X[tr], y[tr], rcond=None)[0]}
+        res[v] = (te, y, preds, delta)
+    return kappa, res
+
+
+def splithalf():
+    c = pd.read_csv(OUT / "predictions.csv")
+    c["pred_table"] = [table_pred(r) for r in c.itertuples()]
+    kg = pd.read_csv(OUT / "kappa_grid.csv")
+    assert (kg.PtID.to_numpy() == c.PtID.to_numpy()).all()
+    lines = []
+    P = lines.append
+    kappa, res = split_eval(c, kg, SPLIT_SEED)
+    P(f"主拆分（种子 {SPLIT_SEED}）：训练半 {split_masks(c, SPLIT_SEED).sum()} 例；拟合 κ = {kappa:.3f}")
+    for v in VISITS:
+        te, y, preds, delta = res[v]
+        pre = c.H_pre.to_numpy()
+        P("")
+        P(f"=== {v}：检验半 n = {te.sum()}（BLR {int((te & (c.proc == 'BLR').to_numpy()).sum())}）；δ = {delta:+.2f}Δ")
+        P(f"{'预测':10s} {'组':5s} {'MAE':>17s} {'RMSE':>6s} {'偏差':>17s} {'斜率':>17s} {'r(术后)':>7s}")
+        for name, p in preds.items():
+            for g, msk in (("全体", np.ones(len(c), bool)), ("BLR", (c.proc == "BLR").to_numpy()),
+                           ("R&R", (c.proc != "BLR").to_numpy())):
+                ok = te & msk
+                m = metrics(p[ok], y[ok], pre[ok])
+                ci = boot(p[ok], y[ok], pre[ok])
+                const = name == "常数"
+                sl = "" if const else f"{m['slope']:6.2f} [{ci['slope'][0]:5.2f},{ci['slope'][1]:5.2f}]"
+                rr = float("nan") if const else np.corrcoef(p[ok], y[ok])[0, 1]
+                P(f"{name:10s} {g:5s} {m['MAE']:6.2f} [{ci['MAE'][0]:5.2f},{ci['MAE'][1]:5.2f}] {m['RMSE']:6.2f} "
+                  f"{m['bias']:6.2f} [{ci['bias'][0]:5.2f},{ci['bias'][1]:5.2f}] {sl:>17s} {rr:7.2f}")
+        for other in ("剂量表", "线性回归", "常数", "冻结 L1"):
+            d, ci = boot_diff(preds["新模型"][te], preds[other][te], y[te])
+            P(f"MAE 差（新模型 − {other}）：{d:+.2f} [{ci[0]:+.2f}, {ci[1]:+.2f}]")
+    # 判据（6 个月）
+    te, y, preds, _ = res["Follow-Up-06mos"]
+    d_tab, ci_tab = boot_diff(preds["新模型"][te], preds["剂量表"][te], y[te])
+    d_ols, _ = boot_diff(preds["新模型"][te], preds["线性回归"][te], y[te])
+    pre = c.H_pre.to_numpy()
+    bias_ok = []
+    for g, msk in (("BLR", (c.proc == "BLR").to_numpy()), ("R&R", (c.proc != "BLR").to_numpy())):
+        ok = te & msk
+        ci = boot(preds["新模型"][ok], y[ok], pre[ok])["bias"]
+        bias_ok.append(ci[0] <= 0 <= ci[1])
+    P("")
+    P(f"判据 1（MAE 显著低于剂量表，CI 上限 < 0）：{'满足' if ci_tab[1] < 0 else '不满足'}（差 {d_tab:+.2f}，上限 {ci_tab[1]:+.2f}）")
+    P(f"判据 2（不比线性回归差超过 0.5Δ）：{'满足' if d_ols <= 0.5 else '不满足'}（差 {d_ols:+.2f}）")
+    P(f"判据 3（BLR、R&R 偏差 CI 含 0）：{'满足' if all(bias_ok) else '不满足'}（BLR {bias_ok[0]}，R&R {bias_ok[1]}）")
+    # 稳健性：200 次随机分半
+    ks, dt, do = [], [], []
+    for sd in range(200):
+        k, r = split_eval(c, kg, 1000 + sd)
+        te, y, preds, _ = r["Follow-Up-06mos"]
+        e = lambda n: np.mean(np.abs(preds[n][te] - y[te]))  # noqa: E731
+        ks.append(k); dt.append(e("新模型") - e("剂量表")); do.append(e("新模型") - e("线性回归"))
+    q = lambda a: np.percentile(a, [2.5, 50, 97.5])  # noqa: E731
+    P("")
+    P(f"200 次随机分半（6 个月）：κ 中位 {q(ks)[1]:.3f}（2.5–97.5%：{q(ks)[0]:.3f}–{q(ks)[2]:.3f}）")
+    P(f"  MAE 差（新模型 − 剂量表）中位 {q(dt)[1]:+.2f}（{q(dt)[0]:+.2f} 至 {q(dt)[2]:+.2f}），<0 的比例 {np.mean(np.array(dt) < 0):.0%}")
+    P(f"  MAE 差（新模型 − 线性回归）中位 {q(do)[1]:+.2f}（{q(do)[0]:+.2f} 至 {q(do)[2]:+.2f}）")
+    k_all = fit_split(c, kg, np.ones(len(c), bool))
+    P(f"全体病例拟合的 κ（仅供参考，不用于检验）：{k_all:.3f}")
+    (OUT / "splithalf.txt").write_text("\n".join(lines) + "\n")
+    print("\n".join(lines))
+
+
 if __name__ == "__main__":
-    {"simulate": simulate, "analyze": analyze}[sys.argv[1]]()
+    {"simulate": simulate, "analyze": analyze, "kgrid": kgrid, "splithalf": splithalf}[sys.argv[1]]()

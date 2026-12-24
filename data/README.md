@@ -8,7 +8,7 @@ The patient data used for external validation are not included in this repositor
 - Terms: the Jaeb data use terms require acknowledgement of PEDIG and do not permit redistribution.
 - Place the unzipped data tables so that this file exists:
   `data/raw/pedig_ixt1/extracted/Data Tables/IXT1Surgery.txt`
-  (the scripts read `IXT1Surgery.txt`, `IXT1OcuAlign.txt`, `IXT1MaskedExam.txt` and `IXT1TreatUsed.txt` from this folder).
+  (the scripts read `IXT1Surgery.txt`, `IXT1OcuAlign.txt`, `IXT1MaskedExam.txt` and `IXT1TreatUsed.txt`; the post hoc scripts also read `IXT1Rand.txt`, `IXT1Demographics.txt`, `IXT1CycRef.txt`, `IXT1PtFinalStatus.txt` and `PtRoster.txt` from this folder).
 
 ## V-pattern exotropia
 

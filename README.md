@@ -139,12 +139,16 @@ Run all commands from the repository root. Times are for one core unless stated.
 | Benchmark | `python scripts/make_benchmark.py` | regenerates `benchmark/cases*` byte-identically; 2–3 min |
 | Pathology fitting | `python scripts/fit_benchmark.py [processes]` | hours; the results in `benchmark/fits*/` are included |
 | Identifiability summary | `python scripts/summarize_fits.py` | |
+| Fitting with noisier measurements | `python scripts/revision_noise_fits.py fit [processes]`, then `... summary` | post hoc: errors in duction scores and correlated deviation errors; about 45 min on 32 cores; the results in `benchmark/fits_duction*/` are included |
 | Seed check | `python scripts/refit_seed_check.py [processes]` | refits 28 patients with another seed |
 | Implementation agreement | `NCPUS=32 python scripts/verify_implementations.py 50` | compiled vs. reference implementation on 50 random patients, with and without surgery; about 5 min on 32 cores |
 | IXT1 validation | `python scripts/validate_ixt1.py simulate`, then `... analyze` | needs the IXT1 data |
 | V-pattern validation | `python scripts/validate_vpattern.py simulate`, then `... analyze` | needs the V-pattern data |
 | Result tables | `python scripts/validation_tables.py` | all predictors and sensitivity analyses of both validations |
 | Mechanical analysis | `python scripts/mech_analysis.py` | |
+| Split-half recalibration | `python scripts/validate_ixt1.py kgrid`, then `... splithalf` | post hoc; needs the IXT1 data and `simulate` |
+| Additional model runs | `python scripts/revision_sim.py [processes]`, then `revision_mc_inflated.py [processes]` and `revision_vp35.py [processes]` | post hoc: alternative inputs, calibration sensitivity, anatomical and calibration uncertainty, V-pattern gaze angles; needs both datasets and the steps above; minutes on 32 cores |
+| Additional statistics | `python scripts/revision_stats.py`, then `python scripts/revision_tables.py` | post hoc: accuracy bands, subgroups, missing outcomes, site clustering, measurement error; Supplementary Tables |
 
 Outputs are written to `validation/`. `requirements.txt` pins the package versions used for the stored results.
 
